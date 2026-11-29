@@ -218,7 +218,7 @@ export const site: SiteConfig = {
         'I’m a software developer and consultant based in Mount Hope, West Virginia. I work with small businesses around Beckley, Oak Hill, Fayetteville and the rest of Southern West Virginia, and remotely with clients anywhere. I’ve worked inside development teams and one-on-one with business owners.',
         'The part I enjoy most is the translation: taking a tangled technical problem and turning it into a decision you can make with confidence.',
       ],
-      photo: null,
+      photo: '/about-photo.jpg',
     },
     contact: {
       heading: 'Let’s talk',

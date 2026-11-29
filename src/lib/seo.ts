@@ -15,7 +15,8 @@ export function businessJsonLd(origin: string): string {
     email: site.contactEmail,
     address: { '@type': 'PostalAddress', addressLocality: site.seo.locality, addressRegion: site.seo.region, addressCountry: site.seo.country },
     areaServed: site.seo.areaServed.map((name) => ({ '@type': 'Place', name })),
-    founder: { '@type': 'Person', name: site.owner },
+    founder: { '@type': 'Person', name: site.owner, ...(site.home.about.photo ? { image: new URL(site.home.about.photo, origin).href } : {}) },
+    ...(site.home.about.photo ? { image: new URL(site.home.about.photo, origin).href } : {}),
     knowsAbout: site.home.services.items.map((s) => s.title),
   };
   // Escape "<" so the JSON can't close the <script> tag early.

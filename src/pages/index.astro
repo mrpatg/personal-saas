@@ -130,7 +130,11 @@ const sent = Astro.url.searchParams.has('sent');
   {home.about.paragraphs.length > 0 && (
     <section id="about" class="scroll-mt-16 border-t border-line bg-surface/60" aria-labelledby="about-title">
       <div class="mx-auto flex max-w-4xl flex-col items-start gap-8 px-5 py-16 sm:flex-row sm:px-8 sm:py-24">
-        <Avatar name={site.owner} src={home.about.photo} size="xl" tone="strong" class="shrink-0" />
+        {home.about.photo ? (
+          <img src={home.about.photo} alt={`Photo of ${site.owner}`} width="160" height="160" loading="lazy" class="h-32 w-32 shrink-0 rounded-full object-cover shadow-soft ring-4 ring-surface sm:h-40 sm:w-40" />
+        ) : (
+          <Avatar name={site.owner} size="xl" tone="strong" class="shrink-0" />
+        )}
         <div>
           <h2 id="about-title" class="font-display text-4xl sm:text-5xl">{home.about.heading}</h2>
           {home.about.paragraphs.map((p) => <p class="mt-4 text-lg leading-relaxed text-pretty text-muted">{p}</p>)}
