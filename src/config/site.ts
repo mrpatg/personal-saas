@@ -77,6 +77,19 @@ export interface SiteConfig {
   nav: NavLink[];
   /** The highlighted button in the header. */
   cta: NavLink;
+  /** Search engines and link previews. */
+  seo: {
+    /** Full <title> of the home page: what you do, where, and your name. */
+    homeTitle: string;
+    /** Where you're based (shown to search engines; leave out the street). */
+    locality: string;
+    region: string;
+    country: string;
+    /** Towns and areas you serve, for search engines' local results. */
+    areaServed: string[];
+    /** Public pages listed in /sitemap.xml. */
+    pages: string[];
+  };
   /** Headline on the sign-in pages' brand panel. */
   portalHeadline: string;
   /** Public home page copy. Each section is left out when its list is empty. */
@@ -108,7 +121,7 @@ export const site: SiteConfig = {
   monogram: 'PG',
   name: 'Client Portal',
   tagline: 'Project progress, conversations and invoices, all in one place.',
-  description: 'One-to-one software consulting for small business owners and entrepreneurs: straight answers to hard technical questions.',
+  description: 'One-to-one software consulting and development for small businesses in Beckley and Southern West Virginia, or remotely. Straight answers to hard technical questions.',
   contactEmail,
   currency: 'USD',
   locale: 'en-US',
@@ -143,12 +156,20 @@ export const site: SiteConfig = {
     { label: 'Contact', href: '/#contact' },
   ],
   cta: { label: 'Client login', href: '/login' },
+  seo: {
+    homeTitle: 'Software Developer & Consultant in Southern West Virginia | Patrick Godbey',
+    locality: 'Mount Hope',
+    region: 'WV',
+    country: 'US',
+    areaServed: ['Beckley, WV', 'Mount Hope, WV', 'Oak Hill, WV', 'Fayetteville, WV', 'Southern West Virginia'],
+    pages: ['/'],
+  },
   portalHeadline: 'Your project, clearly in view.',
   home: {
-    eyebrow: 'Patrick Godbey · Software consulting',
+    eyebrow: 'Software developer & consultant · Southern West Virginia',
     headline: 'Straight answers to hard technical questions.',
     intro:
-      'One-to-one software consulting for small business owners and entrepreneurs. When you need someone who understands the technology and can explain it in plain English, you get me, not a ticket queue.',
+      'One-to-one software consulting and development for small business owners and entrepreneurs. When you need someone who understands the technology and can explain it in plain English, you get me, not a ticket queue.',
     cta: { label: 'Get in touch', href: '#contact' },
     problems: {
       heading: 'Sound familiar?',
@@ -163,9 +184,9 @@ export const site: SiteConfig = {
       heading: 'How I help',
       intro: 'Whether you’re on your own or leading a team, you get an experienced developer in your corner.',
       items: [
-        { title: 'Software consulting', body: 'Talk through what to build, which tools fit, and the trade-offs, before any money is spent.' },
-        { title: 'Troubleshooting', body: 'When something is broken or slow, I find the real cause and fix it, or tell you exactly who should.' },
-        { title: 'Scope and estimates', body: 'Turn an idea into a clear plan: what a first version needs, roughly what it costs, and what can wait.' },
+        { title: 'Software consulting', body: 'Talk through what to build or buy, which tools fit your business, and the trade-offs, before any money is spent.' },
+        { title: 'Troubleshooting and fixes', body: 'When a website, WordPress site or app is broken or slow, I find the real cause and fix it, or tell you exactly who should.' },
+        { title: 'Project scope and estimates', body: 'Turn an idea for software or an app into a clear plan: what a first version needs, roughly what it costs, and what can wait.' },
         { title: 'Tricky technical problems', body: 'A steady second opinion on the decisions that are hard to undo, explained so you can make the call.' },
       ],
     },
@@ -194,7 +215,7 @@ export const site: SiteConfig = {
     about: {
       heading: 'Hi, I’m Patrick.',
       paragraphs: [
-        'I’m a software developer and consultant based in Southern West Virginia. I’ve worked inside development teams and one-on-one with business owners.',
+        'I’m a software developer and consultant based in Mount Hope, West Virginia. I work with small businesses around Beckley, Oak Hill, Fayetteville and the rest of Southern West Virginia, and remotely with clients anywhere. I’ve worked inside development teams and one-on-one with business owners.',
         'The part I enjoy most is the translation: taking a tangled technical problem and turning it into a decision you can make with confidence.',
       ],
       photo: null,
@@ -202,7 +223,7 @@ export const site: SiteConfig = {
     contact: {
       heading: 'Let’s talk',
       intro: 'Tell me a little about your business and what you’re stuck on. I read every message myself and reply personally.',
-      area: 'Remote anywhere, or in person around Southern West Virginia.',
+      area: 'Remote anywhere, or in person around Beckley and Southern West Virginia.',
       button: 'Send message',
       thanks: 'Thanks, your message is on its way. I’ll get back to you soon.',
     },

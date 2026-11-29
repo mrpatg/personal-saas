@@ -10,13 +10,18 @@ interface Props {
   /** Page title; the site name is appended automatically. */
   title?: string;
   description?: string;
+  /** Use this exact <title> instead of building one (e.g. the home page's search title). */
+  fullTitle?: string;
   /** Hide from search engines (sign-in and private pages). */
   noindex?: boolean;
 }
 
 const { title, description = site.tagline, noindex = false } = Astro.props;
 const siteTitle = `${site.owner} ${site.name}`;
-const fullTitle = title ? `${title} · ${siteTitle}` : siteTitle;
+const fullTitle = Astro.props.fullTitle ?? (title ? `${title} · ${siteTitle}` : siteTitle);
+// Preview builds on *.workers.dev stay out of search results, so only the real domain is indexed.
+const hidden = noindex || Astro.url.hostname.endsWith('.workers.dev');
+const canonical = new URL(Astro.url.pathname, Astro.url.origin).href;
 const themeVars = [
   `--site-primary: ${site.colors.primary}`,
   `--site-primary-foreground: ${site.colors.primaryForeground}`,
@@ -32,9 +37,15 @@ const themeVars = [
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content={description} />
     <meta name="theme-color" content={site.colors.canvas} />
-    {noindex && <meta name="robots" content="noindex" />}
+    {hidden ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={site.owner} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>{fullTitle}</title>
+    <slot name="head" />
   </head>
   <body class="min-h-dvh bg-canvas print:bg-white font-sans text-ink antialiased selection:bg-primary/15">
     <slot />

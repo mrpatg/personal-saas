@@ -36,6 +36,7 @@ src/
   lib/invoices.ts     # invoice lifecycle (draft from unbilled work, edit, send, pay, void), numbering, queries
   lib/email.ts        # sendEmail() through Resend, renderEmail() branded template, inBackground()
   lib/notify.ts       # notification emails: invoice sent, task comments, payment received
+  lib/seo.ts          # structured data (ProfessionalService) for the home page, private paths for robots.txt
   lib/contact.ts      # public contact form: validation, honeypot, per-IP limit, email to the admin, activity log
   lib/activity.ts     # activity log: logActivity() (never throws), recentActivity(), subjectActivity()
   lib/media.ts        # uploaded images (client photos, project images) stored in D1, served at /media/[id]
@@ -169,6 +170,13 @@ drizzle.config.ts     # drizzle-kit config
   `contact.message` (and `contact.email_failed` if sending failed, which the
   Status page counts), ignores bots that fill the hidden `website` field and
   allows 5 messages per IP an hour.
+- **Search engines.** `site.seo` holds the home page title, the town and
+  areas served (used in the home page's JSON-LD) and the public pages listed
+  in `/sitemap.xml`. `/robots.txt` blocks the private areas
+  (`PRIVATE_PATHS` in `src/lib/seo.ts`). BaseLayout adds a canonical link and
+  Open Graph tags; signed-in and sign-in pages pass `noindex`, and any
+  `*.workers.dev` preview host is always `noindex` (robots.txt disallows all
+  there). Add each new public page to `site.seo.pages`.
 - After changing `wrangler.jsonc`, run `npm run cf-typegen` to refresh
   `worker-configuration.d.ts`.
 - Small commits with clear messages, one working step at a time.

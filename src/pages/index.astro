@@ -10,6 +10,7 @@ import Avatar from '../components/ui/Avatar.astro';
 import { inputClass, textareaClass } from '../components/ui/forms';
 import { site } from '../config/site';
 import { CONTACT_LIMITS, handleContactForm, type ContactValues } from '../lib/contact';
+import { businessJsonLd } from '../lib/seo';
 
 const home = site.home;
 let error: string | null = null;
@@ -24,7 +25,8 @@ if (Astro.request.method === 'POST') {
 const sent = Astro.url.searchParams.has('sent');
 ---
 
-<PublicLayout description={site.description}>
+<PublicLayout fullTitle={site.seo.homeTitle} description={site.description}>
+  <script type="application/ld+json" slot="head" set:html={businessJsonLd(Astro.url.origin)} />
   <!-- Hero -->
   <section class="relative overflow-hidden">
     <div class="pointer-events-none absolute -top-40 left-1/2 h-[520px] w-[900px] -translate-x-1/2 rounded-full bg-primary/10 blur-3xl" aria-hidden="true"></div>

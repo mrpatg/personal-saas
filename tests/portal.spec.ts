@@ -38,6 +38,26 @@ test('the public home page shows the offer and fits a phone', async ({ page }) =
   await expectNoSidewaysScroll(page);
 });
 
+test('search engines get a title, structured data, robots.txt and a sitemap', async ({ page, request }) => {
+  await page.goto('/');
+  await expect(page).toHaveTitle(/Software Developer/);
+  await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', /\/$/);
+  const ld = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent()) ?? '{}');
+  expect(ld['@type']).toBe('ProfessionalService');
+  expect(ld.areaServed.length).toBeGreaterThan(0);
+
+  const robots = await (await request.get('/robots.txt')).text();
+  expect(robots).toContain('Disallow: /admin');
+  expect(robots).toContain('/sitemap.xml');
+  const sitemap = await request.get('/sitemap.xml');
+  expect(sitemap.headers()['content-type']).toContain('xml');
+  expect(await sitemap.text()).toContain('<loc>');
+
+  // Private pages ask not to be indexed.
+  await page.goto('/login');
+  await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', 'noindex');
+});
+
 test('the contact form checks its fields and records the message', async ({ page }) => {
   await page.goto('/');
   const form = page.locator('#contact form');
