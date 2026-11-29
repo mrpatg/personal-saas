@@ -180,11 +180,11 @@ export async function runChecks(origin: string): Promise<Check[]> {
       const rows = await db
         .select({ action: l.action, n: sql<number>`count(*)` })
         .from(l)
-        .where(and(gte(l.createdAt, since), inArray(l.action, ['invoice.email_failed', 'client.invite_failed', 'invoice.payment_failed', 'invoice.paid_while_void', 'invoice.checkout_failed', 'user.sign_in_failed'])))
+        .where(and(gte(l.createdAt, since), inArray(l.action, ['invoice.email_failed', 'client.invite_failed', 'contact.email_failed', 'invoice.payment_failed', 'invoice.paid_while_void', 'invoice.checkout_failed', 'user.sign_in_failed'])))
         .groupBy(l.action)
         .all();
       const count = (a: string) => rows.find((r) => r.action === a)?.n ?? 0;
-      const emails = count('invoice.email_failed') + count('client.invite_failed');
+      const emails = count('invoice.email_failed') + count('client.invite_failed') + count('contact.email_failed');
       const payments = count('invoice.payment_failed') + count('invoice.paid_while_void') + count('invoice.checkout_failed');
       const signins = count('user.sign_in_failed');
       const parts = [
