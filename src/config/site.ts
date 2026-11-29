@@ -77,12 +77,27 @@ export interface SiteConfig {
   nav: NavLink[];
   /** The highlighted button in the header. */
   cta: NavLink;
-  /** Public home page copy. */
+  /** Headline on the sign-in pages' brand panel. */
+  portalHeadline: string;
+  /** Public home page copy. Each section is left out when its list is empty. */
   home: {
     eyebrow: string;
     headline: string;
     intro: string;
-    highlights: { title: string; body: string }[];
+    /** Main call to action in the hero (usually a link to the contact form, "#contact"). */
+    cta: NavLink;
+    /** "Sound familiar?" situations the ideal client recognises. */
+    problems: { heading: string; items: string[] };
+    /** What you offer, written as outcomes. */
+    services: { heading: string; intro: string; items: { title: string; body: string }[] };
+    /** Short, anonymised examples of past work. `result` is an optional headline number. */
+    work: { heading: string; items: { title: string; body: string; result?: { value: string; label: string } }[] };
+    /** How working together goes, in a few steps. */
+    steps: { heading: string; items: { title: string; body: string }[] };
+    /** A short personal introduction. `photo` is a path in public/, or null for the monogram. */
+    about: { heading: string; paragraphs: string[]; photo: string | null };
+    /** The contact form at the bottom of the page (#contact). Messages are emailed to `email.adminNotify`. */
+    contact: { heading: string; intro: string; area: string; button: string; thanks: string };
   };
 }
 
@@ -93,7 +108,7 @@ export const site: SiteConfig = {
   monogram: 'PG',
   name: 'Client Portal',
   tagline: 'Project progress, conversations and invoices, all in one place.',
-  description: 'Software development consulting for the people making technology decisions.',
+  description: 'One-to-one software consulting for small business owners and entrepreneurs: straight answers to hard technical questions.',
   contactEmail,
   currency: 'USD',
   locale: 'en-US',
@@ -122,19 +137,74 @@ export const site: SiteConfig = {
     ink: '#1b2420',
   },
   nav: [
-    { label: 'Home', href: '/' },
-    { label: 'Contact', href: `mailto:${contactEmail}` },
+    { label: 'How I help', href: '/#services' },
+    { label: 'Work', href: '/#work' },
+    { label: 'About', href: '/#about' },
+    { label: 'Contact', href: '/#contact' },
   ],
   cta: { label: 'Client login', href: '/login' },
+  portalHeadline: 'Your project, clearly in view.',
   home: {
     eyebrow: 'Patrick Godbey · Software consulting',
-    headline: 'Your project, clearly in view.',
+    headline: 'Straight answers to hard technical questions.',
     intro:
-      'Software development consulting for the people making technology decisions. Follow progress, keep conversations in one place, and pay invoices online.',
-    highlights: [
-      { title: 'Less back and forth', body: 'Status, decisions and files live in one place instead of long email threads.' },
-      { title: 'More clarity', body: 'See every project, task and milestone, and exactly where it stands.' },
-      { title: 'Simple billing', body: 'Clear invoices you can review and pay online in a minute.' },
-    ],
+      'One-to-one software consulting for small business owners and entrepreneurs. When you need someone who understands the technology and can explain it in plain English, you get me, not a ticket queue.',
+    cta: { label: 'Get in touch', href: '#contact' },
+    problems: {
+      heading: 'Sound familiar?',
+      items: [
+        'A developer sent you a quote and you can’t tell if it’s fair.',
+        'Something on your site or app broke, and nobody can explain why.',
+        'You have an idea, but no real sense of what it takes to build.',
+        'You’re about to sign with an agency and want a second opinion.',
+      ],
+    },
+    services: {
+      heading: 'How I help',
+      intro: 'Whether you’re on your own or leading a team, you get an experienced developer in your corner.',
+      items: [
+        { title: 'Software consulting', body: 'Talk through what to build, which tools fit, and the trade-offs, before any money is spent.' },
+        { title: 'Troubleshooting', body: 'When something is broken or slow, I find the real cause and fix it, or tell you exactly who should.' },
+        { title: 'Scope and estimates', body: 'Turn an idea into a clear plan: what a first version needs, roughly what it costs, and what can wait.' },
+        { title: 'Tricky technical problems', body: 'A steady second opinion on the decisions that are hard to undo, explained so you can make the call.' },
+      ],
+    },
+    work: {
+      heading: 'Recent work',
+      items: [
+        {
+          title: 'Scoping a point-of-sale system',
+          body: 'A business owner wanted their own point-of-sale system. I researched the hardware and software options, worked out what a first version really needed, and turned it into an estimate they could make a decision with.',
+        },
+        {
+          title: 'Bringing a website’s traffic back',
+          body: 'An inherited WordPress site had lost nearly all of its visitors. I traced it to Google ranking it down for failing page-speed checks, fixed the performance problems, removed redundant plugins and brought the load times down.',
+          result: { value: '75k+', label: 'daily active users again, up from near zero' },
+        },
+      ],
+    },
+    steps: {
+      heading: 'How it works',
+      items: [
+        { title: 'Get in touch', body: 'Tell me what’s going on. A few lines is plenty.' },
+        { title: 'Talk it through', body: 'We talk in plain English, and you come away knowing your options.' },
+        { title: 'Work together', body: 'If it makes sense to keep going, you get a private client portal with every task, update and invoice in one place.' },
+      ],
+    },
+    about: {
+      heading: 'Hi, I’m Patrick.',
+      paragraphs: [
+        'I’m a software developer and consultant based in Southern West Virginia. I’ve worked inside development teams and one-on-one with business owners.',
+        'The part I enjoy most is the translation: taking a tangled technical problem and turning it into a decision you can make with confidence.',
+      ],
+      photo: null,
+    },
+    contact: {
+      heading: 'Let’s talk',
+      intro: 'Tell me a little about your business and what you’re stuck on. I read every message myself and reply personally.',
+      area: 'Remote anywhere, or in person around Southern West Virginia.',
+      button: 'Send message',
+      thanks: 'Thanks, your message is on its way. I’ll get back to you soon.',
+    },
   },
 };

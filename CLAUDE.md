@@ -22,10 +22,9 @@ future SaaS sites, so **nothing business-specific is hardcoded** outside
 
 ```
 src/
-  config/site.ts      # ALL branding: owner, monogram, name, copy, contact email, colors, nav, home page text
+  config/site.ts      # ALL branding: owner, monogram, name, copy, contact email, colors, nav, home page sections
   layouts/            # BaseLayout (html shell + theme), PublicLayout (marketing), AppLayout (signed-in: sidebar + mobile tab bar)
   components/         # Logo, and ui/ primitives: Button (pill), Card, StatusBadge
-  data/sample.ts      # Fake data for /preview/* design pages; delete once real data exists
   pages/              # Routes. .astro = pages, .ts = API endpoints (e.g. health.ts)
   db/schema.ts        # Drizzle table definitions (single source of truth for the schema)
   db/index.ts         # getDb(): Drizzle client bound to env.DB
@@ -37,6 +36,7 @@ src/
   lib/invoices.ts     # invoice lifecycle (draft from unbilled work, edit, send, pay, void), numbering, queries
   lib/email.ts        # sendEmail() through Resend, renderEmail() branded template, inBackground()
   lib/notify.ts       # notification emails: invoice sent, task comments, payment received
+  lib/contact.ts      # public contact form: validation, honeypot, per-IP limit, email to the admin, activity log
   lib/activity.ts     # activity log: logActivity() (never throws), recentActivity(), subjectActivity()
   lib/media.ts        # uploaded images (client photos, project images) stored in D1, served at /media/[id]
   lib/stripe.ts       # Stripe Checkout for invoices (REST via fetch), webhook signature check, applyCheckoutSession()
@@ -160,6 +160,15 @@ drizzle.config.ts     # drizzle-kit config
   date), Invoiced (sent or paid invoices by issue date) for Today, Week, Month,
   YTD or All time, plus Due now, Not yet invoiced and Recent payments. Dates
   use `site.timeZone` (`todayISO()`).
+- **Public home page** (`src/pages/index.astro`). All copy lives in
+  `site.home`: hero, "Sound familiar?" problems, services, recent work (with
+  an optional headline result), steps, about (optional `photo` in `public/`)
+  and the contact form. A section is left out when its list is empty. The
+  form posts back to `/` and goes through `handleContactForm()`: it emails
+  `site.email.adminNotify` with reply-to set to the visitor, logs
+  `contact.message` (and `contact.email_failed` if sending failed, which the
+  Status page counts), ignores bots that fill the hidden `website` field and
+  allows 5 messages per IP an hour.
 - After changing `wrangler.jsonc`, run `npm run cf-typegen` to refresh
   `worker-configuration.d.ts`.
 - Small commits with clear messages, one working step at a time.
@@ -212,5 +221,5 @@ If any file in `migrations/` hasn't been applied, it returns 503 with
 - [x] Projects and tasks: admin manages them per client; clients see their own read-only
 - [x] Task screens with comments (admin and client), time and costs on tasks (work entries)
 - [x] Invoices: drafts from unbilled work, edit, send, mark paid, void; client invoice pages; print/PDF
-- [ ] Public pages: home, about/services, contact
+- [x] Public home page: services, work, about and a contact form
 - [x] Stripe payments: pay invoices online, webhooks mark invoices paid

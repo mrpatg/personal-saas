@@ -30,6 +30,47 @@ test('health check reports the database and migrations are fine', async ({ reque
   expect(await res.json()).toEqual({ status: 'ok', db: 'ok', migrated: true });
 });
 
+test('the public home page shows the offer and fits a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/');
+  for (const id of ['#services', '#work', '#about', '#contact']) await expect(page.locator(id)).toBeVisible();
+  await expect(page.locator('h1')).not.toBeEmpty();
+  await expectNoSidewaysScroll(page);
+});
+
+test('the contact form checks its fields and records the message', async ({ page }) => {
+  await page.goto('/');
+  const form = page.locator('#contact form');
+  await form.locator('input[name=name]').fill('Pat Prospect');
+  await form.locator('input[name=email]').fill('pat@prospect.test');
+  await form.locator('textarea[name=message]').fill('Short');
+  // Skip the browser's own minlength check to reach the server's.
+  await form.evaluate((f) => f.setAttribute('novalidate', ''));
+  await form.locator('button[type=submit]').click();
+  await expect(alert(page)).toContainText('a little more');
+  await expect(form.locator('input[name=email]')).toHaveValue('pat@prospect.test');
+
+  await form.locator('textarea[name=message]').fill('I run a bakery and need help choosing an ordering system.');
+  await form.locator('button[type=submit]').click();
+  await expect(page.locator('[data-contact-sent]')).toBeVisible();
+  const rows = sql<{ summary: string }>("SELECT summary FROM activity_log WHERE action = 'contact.message'");
+  expect(rows).toHaveLength(1);
+  expect(rows[0].summary).toContain('ordering system');
+
+  // A bot that fills the hidden field is thanked but not recorded.
+  await page.goto('/');
+  await page.evaluate(() => {
+    const f = document.querySelector<HTMLFormElement>('#contact form')!;
+    (f.elements.namedItem('website') as HTMLInputElement).value = 'spam.example';
+  });
+  await form.locator('input[name=name]').fill('Bot');
+  await form.locator('input[name=email]').fill('bot@spam.test');
+  await form.locator('textarea[name=message]').fill('Buy cheap things at our site today.');
+  await form.locator('button[type=submit]').click();
+  await expect(page.locator('[data-contact-sent]')).toBeVisible();
+  expect(sql("SELECT id FROM activity_log WHERE action = 'contact.message'")).toHaveLength(1);
+});
+
 test('a fresh site sends visitors to first-time setup', async ({ page }) => {
   await page.goto('/login');
   await expect(page).toHaveURL(/\/setup$/);
@@ -306,7 +347,7 @@ test('the invoices screen totals what was invoiced and collected', async () => {
 test('the activity log lists actions with filters', async () => {
   await admin.goto('/admin/activity');
   const main = admin.locator('main');
-  for (const text of ['Created project “Website rebuild”', 'Logged 1.5 h', 'Commented on “Design homepage”', 'paid online', 'Signed in', 'Failed sign-in attempt']) {
+  for (const text of ['Created project “Website rebuild”', 'Logged 1.5 h', 'Commented on “Design homepage”', 'paid online', 'Signed in', 'Failed sign-in attempt', 'Message from Pat Prospect']) {
     await expect(main, text).toContainText(text);
   }
   await admin.goto('/admin/activity?kind=invoice');
