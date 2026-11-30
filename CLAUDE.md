@@ -24,7 +24,7 @@ future SaaS sites, so **nothing business-specific is hardcoded** outside
 src/
   config/site.ts      # ALL branding: owner, monogram, name, copy, contact email, colors, nav, home page sections
   layouts/            # BaseLayout (html shell + theme), PublicLayout (marketing), AppLayout (signed-in: sidebar + mobile tab bar)
-  components/         # Logo, and ui/ primitives: Button (pill), Card, StatusBadge
+  components/         # Logo, and ui/ primitives: Button, Card, StatusBadge
   pages/              # Routes. .astro = pages, .ts = API endpoints (e.g. health.ts)
   db/schema.ts        # Drizzle table definitions (single source of truth for the schema)
   db/index.ts         # getDb(): Drizzle client bound to env.DB
@@ -57,7 +57,10 @@ drizzle.config.ts     # drizzle-kit config
   `muted`, `line` (e.g. `bg-primary`, `text-muted`, `ring-line`).
 - **Visual style:** upscale and soft. Warm ivory canvas, forest-green primary,
   `font-display` (Instrument Serif) for headings, Inter for everything else,
-  pill buttons, `rounded-3xl` cards with `shadow-soft`. Mobile first: every
+  crisp rounded corners (no pills): `rounded-3xl` cards (16px) with `shadow-soft`,
+  `rounded-2xl` inputs and inner panels, `rounded-xl` buttons, `rounded-lg`
+  chips and small controls, `rounded-md` badges (radii are set in
+  `global.css`); `rounded-full` only for photos, dots and progress bars. Mobile first: every
   screen must work at 375px wide. Fonts are self-hosted via @fontsource.
 - **Every schema change gets a migration.** Edit `src/db/schema.ts`, run
   `npm run db:generate`, commit the new file in `migrations/`, then apply it

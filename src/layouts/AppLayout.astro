@@ -46,7 +46,7 @@ const avatar = user.image !== undefined ? user.image : (Astro.locals.user?.image
         <Avatar name={user.name} src={avatar} size="sm" />
         {signOut && (
           <form method="post" action="/logout">
-            <button type="submit" class="rounded-full px-3 py-1.5 text-sm text-muted transition hover:bg-primary-soft hover:text-ink">
+            <button type="submit" class="rounded-lg px-3 py-1.5 text-sm text-muted transition hover:bg-primary-soft hover:text-ink">
               Sign out
             </button>
           </form>
@@ -63,7 +63,7 @@ const avatar = user.image !== undefined ? user.image : (Astro.locals.user?.image
           <a
             href={item.href}
             aria-current={isActive ? 'page' : undefined}
-            class={`flex items-center gap-3 rounded-full px-4 py-2.5 text-sm transition ${
+            class={`flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm transition ${
               isActive ? 'bg-primary text-primary-foreground shadow-soft' : 'text-muted hover:bg-primary-soft hover:text-ink'
             }`}
           >
@@ -81,7 +81,7 @@ const avatar = user.image !== undefined ? user.image : (Astro.locals.user?.image
 
   <!-- Mobile tab bar -->
   <nav
-    class="print:hidden fixed inset-x-3 bottom-3 z-30 flex justify-around rounded-full bg-ink/90 px-2 py-1.5 shadow-lift backdrop-blur-md lg:hidden"
+    class="print:hidden fixed inset-x-3 bottom-3 z-30 flex justify-around rounded-2xl bg-ink/90 px-2 py-1.5 shadow-lift backdrop-blur-md lg:hidden"
     style="margin-bottom: env(safe-area-inset-bottom)"
     aria-label="Main"
   >
@@ -91,7 +91,7 @@ const avatar = user.image !== undefined ? user.image : (Astro.locals.user?.image
         <a
           href={item.href}
           aria-current={isActive ? 'page' : undefined}
-          class={`flex flex-1 flex-col items-center gap-0.5 rounded-full py-1.5 text-[11px] transition ${
+          class={`flex flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-[11px] transition ${
             isActive ? 'bg-canvas/15 text-canvas' : 'text-canvas/60'
           }`}
         >

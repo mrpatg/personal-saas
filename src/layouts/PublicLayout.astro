@@ -22,7 +22,7 @@ const year = new Date().getFullYear();
         <Logo label={site.owner} />
         <nav class="flex items-center gap-1 sm:gap-2">
           {site.nav.map((link) => (
-            <a href={link.href} class="hidden rounded-full px-4 py-2 text-sm text-muted transition hover:bg-primary-soft hover:text-ink sm:inline-flex">
+            <a href={link.href} class="hidden rounded-lg px-4 py-2 text-sm text-muted transition hover:bg-primary-soft hover:text-ink sm:inline-flex">
               {link.label}
             </a>
           ))}

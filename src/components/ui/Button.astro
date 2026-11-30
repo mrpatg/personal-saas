@@ -1,5 +1,5 @@
 ---
-/** Pill-shaped button or link. Renders <a> when href is given. */
+/** Rounded button or link. Renders <a> when href is given. */
 interface Props {
   href?: string;
   variant?: 'primary' | 'secondary' | 'ghost';
@@ -10,7 +10,7 @@ interface Props {
 }
 const { href, variant = 'primary', size = 'md', type = 'button', class: extra = '', ...rest } = Astro.props;
 const base =
-  'inline-flex items-center justify-center gap-2 rounded-full font-medium transition duration-150 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none';
+  'inline-flex items-center justify-center gap-2 rounded-xl font-medium transition duration-150 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none';
 const variants = {
   primary: 'bg-primary text-primary-foreground shadow-soft hover:brightness-110',
   secondary: 'bg-surface text-ink ring-1 ring-line hover:ring-primary/40',

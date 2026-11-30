@@ -182,9 +182,9 @@ const notice = {
   created: 'Project created. Add its first tasks below.',
 }[Astro.url.searchParams.get('created') ? 'created' : (Astro.url.searchParams.get('notice') ?? '')];
 
-const smallSelect = 'h-9 rounded-full bg-canvas px-3 text-sm ring-1 ring-line outline-none focus:ring-2 focus:ring-primary';
+const smallSelect = 'h-9 rounded-lg bg-canvas px-3 text-sm ring-1 ring-line outline-none focus:ring-2 focus:ring-primary';
 const iconButton =
-  'inline-flex h-9 w-9 items-center justify-center rounded-full text-muted ring-1 ring-line transition hover:text-ink hover:ring-primary/40 disabled:opacity-30 disabled:pointer-events-none';
+  'inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted ring-1 ring-line transition hover:text-ink hover:ring-primary/40 disabled:opacity-30 disabled:pointer-events-none';
 ---
 
 <AppLayout title={current.name} nav={adminNav} active="/admin/projects" user={{ name: admin.name, company: 'Admin' }} signOut>
@@ -388,7 +388,7 @@ const iconButton =
           <span class="text-muted">Type <span class="font-medium text-ink">{current.name}</span> to confirm</span>
           <input name="confirm" required autocomplete="off" class={inputClass} />
         </label>
-        <button type="submit" class="h-11 rounded-full bg-rose-700 px-5 text-[15px] font-medium text-white transition hover:brightness-110">Delete project</button>
+        <button type="submit" class="h-11 rounded-xl bg-rose-700 px-5 text-[15px] font-medium text-white transition hover:brightness-110">Delete project</button>
       </form>
     </details>
   </section>
