@@ -57,8 +57,8 @@ export interface CalendarItem {
 
 export const calendarKinds: Record<CalendarKind, { label: string; dot: string; chip: string }> = {
   milestone: { label: 'Milestone', dot: 'bg-primary', chip: 'bg-primary-soft text-primary' },
-  project: { label: 'Project due', dot: 'bg-amber-500', chip: 'bg-amber-50 text-amber-900' },
-  invoice: { label: 'Invoice due', dot: 'bg-rose-500', chip: 'bg-rose-50 text-rose-900' },
+  project: { label: 'Project due', dot: 'bg-warning', chip: 'bg-warning/12 text-warning' },
+  invoice: { label: 'Invoice due', dot: 'bg-danger', chip: 'bg-danger/10 text-danger' },
 };
 
 /** Everything dated between `from` and `to` (inclusive, YYYY-MM-DD), soonest first. */
