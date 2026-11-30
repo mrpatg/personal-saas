@@ -560,3 +560,30 @@ test('main screens fit a 375px phone without sideways scrolling', async () => {
     await expectNoSidewaysScroll(admin);
   }
 });
+
+/* ---------- Going live (keep this last: it deletes everything) ---------- */
+
+test('Start fresh clears all test data but keeps the admin', async () => {
+  await admin.goto('/admin/start-fresh');
+  await expectNoSidewaysScroll(admin);
+  await expect(admin.locator('[data-reset-preview]')).toContainText('Client accounts');
+  await admin.fill('input[name=confirm]', 'nope');
+  await admin.click('button:has-text("Delete test data")');
+  await expect(alert(admin)).toContainText('START FRESH');
+  expect(sql('select id from invoice').length).toBeGreaterThan(0);
+
+  await admin.fill('input[name=confirm]', 'start fresh');
+  await admin.click('button:has-text("Delete test data")');
+  await expect(admin.locator('main [role=status]')).toContainText('All test data is gone');
+  for (const table of ['invoice', 'invoice_line', 'work_entry', 'project', 'task', 'task_comment', 'milestone', 'client_note']) {
+    expect(sql(`select count(*) as n from ${table}`)[0], table).toEqual({ n: 0 });
+  }
+  expect(sql<{ role: string }>('select role from user').map((u) => u.role)).toEqual(['admin']);
+  expect(sql<{ action: string }>('select action from activity_log').map((r) => r.action)).toEqual(['site.reset']);
+
+  // The admin is still signed in; the test client can't sign in any more.
+  await admin.goto('/admin');
+  await expect(admin).toHaveURL(/\/admin$/);
+  await client.goto('/app');
+  await expect(client).toHaveURL(/\/login/);
+});
