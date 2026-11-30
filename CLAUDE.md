@@ -39,6 +39,7 @@ src/
   lib/milestones.ts   # milestones (add/edit/done/delete via handleMilestoneForm) and the admin calendar's items and month grid
   lib/client-notes.ts # private per-client notes (admin only)
   lib/reset.ts        # "Start fresh": deletes all client data and the activity log, keeping admins
+  lib/canonical.ts    # redirect from other custom domains to PRIMARY_HOST
   lib/seo.ts          # structured data (ProfessionalService) for the home page, private paths for robots.txt
   lib/contact.ts      # public contact form: validation, honeypot, per-IP limit, email to the admin, activity log
   lib/activity.ts     # activity log: logActivity() (never throws), recentActivity(), subjectActivity()
@@ -249,9 +250,13 @@ If any file in `migrations/` hasn't been applied, it returns 503 with
   If the deploy command is plain `npx wrangler deploy`, new tables never reach
   production and pages fail with `no such table`. Every push to `main`
   deploys, so keep `main` working.
-- Secrets: `BETTER_AUTH_SECRET`, `RESEND_API_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` (set with `npx wrangler secret put`). Var:
+- Secrets: `BETTER_AUTH_SECRET`, `RESEND_API_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` (set with `npx wrangler secret put`). Vars:
   `AUTH_HOSTS` in `wrangler.jsonc` lists custom domains; localhost and
-  `*.workers.dev` are always allowed.
+  `*.workers.dev` are always allowed. `PRIMARY_HOST` is the main domain:
+  GET/HEAD requests on the other `AUTH_HOSTS` domains get a 301 to it with the
+  same path (`src/lib/canonical.ts`, run first in the middleware); posts such
+  as webhooks are never redirected. Leave it empty to turn this off. Keep old
+  domains attached to the Worker so links already sent keep working.
 - Astro sessions are disabled (`session: false` in astro.config.mjs) because
   the adapter's auto-provisioned `SESSION` KV binding breaks preview
   (non-`main`) builds. Auth keeps its own sessions in D1.
