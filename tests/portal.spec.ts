@@ -247,6 +247,128 @@ test('task status changes show for the client', async () => {
   await expect(client.locator('main')).toContainText('1 of 2 tasks done');
 });
 
+/* ---------- Milestones, calendar, private notes ---------- */
+
+/** A YYYY-MM-DD date `days` from today (UTC is close enough for these checks). */
+const dayFromToday = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+
+test('admin adds milestones to a project and a task; the client sees only shared ones', async () => {
+  await admin.goto(`/admin/projects/${ids.project}`);
+  const add = admin.locator('#milestones form:has(input[name=intent][value=add-milestone])');
+  await add.locator('input[name=title]').fill('Design sign-off');
+  await add.locator('input[name=date]').fill(dayFromToday(5));
+  await add.locator('select[name=target]').selectOption(`task:${ids.task}`);
+  await add.locator('button[type=submit]').click();
+  await expect(admin.locator('#milestones [role=status]')).toContainText('Added “Design sign-off”');
+
+  // A private one, already overdue.
+  await add.locator('input[name=title]').fill('Internal review');
+  await add.locator('input[name=date]').fill(dayFromToday(-3));
+  await add.locator('input[name=shared]').uncheck();
+  await add.locator('button[type=submit]').click();
+  await admin.waitForLoadState();
+  await expect(admin.locator('[data-milestone="Internal review"]')).toContainText('overdue');
+
+  const rows = sql<{ title: string; task_id: string | null; shared_with_client: number }>(`select title, task_id, shared_with_client from milestone where project_id='${ids.project}' order by date`);
+  expect(rows).toEqual([
+    { title: 'Internal review', task_id: null, shared_with_client: 0 },
+    { title: 'Design sign-off', task_id: ids.task, shared_with_client: 1 },
+  ]);
+
+  // The task page lists its own milestone.
+  await admin.goto(`/admin/tasks/${ids.task}`);
+  await expect(admin.locator('#milestones')).toContainText('Design sign-off');
+  await expect(admin.locator('#milestones')).not.toContainText('Internal review');
+
+  await client.goto(`/app/projects/${ids.project}`);
+  const shown = client.locator('[data-milestones]');
+  await expect(shown).toContainText('Design sign-off');
+  await expect(shown).not.toContainText('Internal review');
+});
+
+test('the calendar shows milestones, overdue items and lets the admin mark them done', async () => {
+  await admin.goto('/admin/calendar');
+  await expect(admin.locator('[data-overdue]')).toContainText('Internal review');
+
+  // Add one from the calendar pop-up.
+  await admin.locator('main a:has-text("Add milestone")').first().click();
+  const dialog = admin.locator('#add-milestone');
+  await expect(dialog).toBeVisible();
+  await dialog.locator('input[name=title]').fill('Launch');
+  await dialog.locator('input[name=date]').fill(dayFromToday(1));
+  await dialog.locator('select[name=target]').selectOption(`project:${ids.project}`);
+  await dialog.locator('button:has-text("Add milestone")').click();
+  await expect(admin.locator('main [role=status]').first()).toContainText('Added “Launch”');
+
+  // It shows on the right month, in the agenda.
+  await admin.goto(`/admin/calendar?month=${dayFromToday(1).slice(0, 7)}`);
+  await expect(admin.locator('[data-agenda]')).toContainText('Launch');
+
+  // Mark the overdue one done: it leaves the overdue list.
+  await admin.goto(`/admin/projects/${ids.project}`);
+  await admin.locator('[data-milestone="Internal review"] button[aria-label^="Mark"]').click();
+  await admin.waitForLoadState();
+  expect(sql<{ completed_at: number | null }>("select completed_at from milestone where title='Internal review'")[0].completed_at).not.toBeNull();
+  await admin.goto('/admin/calendar');
+  await expect(admin.locator('[data-overdue]')).toHaveCount(0);
+
+  // Edit, then delete.
+  await admin.goto(`/admin/projects/${ids.project}`);
+  const item = admin.locator('[data-milestone="Launch"]');
+  await item.locator('summary:has-text("Edit")').click();
+  await item.locator('input[name=title]').fill('Launch day');
+  await item.locator('button:has-text("Save")').click();
+  await expect(admin.locator('[data-milestone="Launch day"]')).toBeVisible();
+  const renamed = admin.locator('[data-milestone="Launch day"]');
+  await renamed.locator('summary:has-text("Edit")').click();
+  await renamed.locator('button:has-text("Delete")').click();
+  await expect(admin.locator('#milestones [role=status]')).toContainText('Deleted');
+  expect(sql("select id from milestone where title like 'Launch%'")).toHaveLength(0);
+
+  // The admin home lists what's coming up.
+  await admin.goto('/admin');
+  await expect(admin.locator('[data-upcoming]')).toContainText('Design sign-off');
+});
+
+test('private client notes are kept for admins only', async () => {
+  await admin.goto(`/admin/clients?notes=${ids.client}`);
+  const dialog = admin.locator('#client-notes');
+  await expect(dialog).toBeVisible();
+  await dialog.locator('textarea[name=body]').first().fill('Prefers calls on Tuesday mornings.');
+  await dialog.locator('button:has-text("Save note")').click();
+  await expect(admin.locator('#client-notes [role=status]')).toContainText('Note saved');
+  await expect(admin.locator('#client-notes [data-notes]')).toContainText('Tuesday mornings');
+  await expect(admin.locator(`#client-${ids.client}`)).toContainText('Notes (1)');
+
+  // Edit it.
+  const note = admin.locator('#client-notes [data-notes] li').first();
+  await note.locator('summary').click();
+  await note.locator('textarea[name=body]').fill('Prefers calls on Tuesday afternoons.');
+  await note.locator('button:has-text("Save")').click();
+  await expect(admin.locator('#client-notes [data-notes]')).toContainText('Tuesday afternoons');
+
+  // The project page links to them.
+  await admin.goto(`/admin/projects/${ids.project}`);
+  await expect(admin.locator('main a:has-text("Private notes (1)")')).toBeVisible();
+
+  // The client never sees them.
+  for (const path of ['/app', `/app/projects/${ids.project}`, `/app/tasks/${ids.task}`]) {
+    await client.goto(path);
+    await expect(client.locator('body')).not.toContainText('Tuesday');
+  }
+  const res = await client.goto(`/admin/clients?notes=${ids.client}`);
+  await expect(client).toHaveURL(/\/app$/);
+  expect(res?.status()).toBe(200);
+
+  // Delete it.
+  await admin.goto(`/admin/clients?notes=${ids.client}`);
+  const n = admin.locator('#client-notes [data-notes] li').first();
+  await n.locator('summary').click();
+  await n.locator('button:has-text("Delete")').click();
+  await expect(admin.locator('#client-notes [role=status]')).toContainText('Note deleted');
+  expect(sql('select id from client_note')).toHaveLength(0);
+});
+
 /* ---------- Time, invoices, payments ---------- */
 
 test('admin logs time and a cost on a task', async () => {
@@ -367,7 +489,7 @@ test('the invoices screen totals what was invoiced and collected', async () => {
 test('the activity log lists actions with filters', async () => {
   await admin.goto('/admin/activity');
   const main = admin.locator('main');
-  for (const text of ['Created project “Website rebuild”', 'Logged 1.5 h', 'Commented on “Design homepage”', 'paid online', 'Signed in', 'Failed sign-in attempt', 'Message from Pat Prospect']) {
+  for (const text of ['Created project “Website rebuild”', 'Logged 1.5 h', 'Commented on “Design homepage”', 'paid online', 'Signed in', 'Failed sign-in attempt', 'Message from Pat Prospect', 'Added milestone “Design sign-off”', 'Added a private note about']) {
     await expect(main, text).toContainText(text);
   }
   await admin.goto('/admin/activity?kind=invoice');
@@ -391,7 +513,7 @@ test('main screens fit a 375px phone without sideways scrolling', async () => {
     await expectNoSidewaysScroll(client);
   }
   await admin.setViewportSize({ width: 375, height: 812 });
-  for (const path of ['/admin', '/admin/clients', '/admin/projects', `/admin/projects/${ids.project}`, `/admin/tasks/${ids.task}`, '/admin/invoices', `/admin/invoices/${ids.invoice}`, '/admin/activity', '/admin/status']) {
+  for (const path of ['/admin', '/admin/calendar', `/admin/clients?notes=${ids.client}`, '/admin/clients', '/admin/projects', `/admin/projects/${ids.project}`, `/admin/tasks/${ids.task}`, '/admin/invoices', `/admin/invoices/${ids.invoice}`, '/admin/activity', '/admin/status']) {
     await admin.goto(path);
     await expectNoSidewaysScroll(admin);
   }

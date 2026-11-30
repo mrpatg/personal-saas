@@ -36,6 +36,8 @@ src/
   lib/invoices.ts     # invoice lifecycle (draft from unbilled work, edit, send, pay, void), numbering, queries
   lib/email.ts        # sendEmail() through Resend, renderEmail() branded template, inBackground()
   lib/notify.ts       # notification emails: invoice sent, task comments, payment received
+  lib/milestones.ts   # milestones (add/edit/done/delete via handleMilestoneForm) and the admin calendar's items and month grid
+  lib/client-notes.ts # private per-client notes (admin only)
   lib/seo.ts          # structured data (ProfessionalService) for the home page, private paths for robots.txt
   lib/contact.ts      # public contact form: validation, honeypot, per-IP limit, email to the admin, activity log
   lib/activity.ts     # activity log: logActivity() (never throws), recentActivity(), subjectActivity()
@@ -102,6 +104,21 @@ drizzle.config.ts     # drizzle-kit config
   Billing details (from, address, terms, tax, payment instructions) live in
   `site.billing`. Invoice pages print cleanly (AppLayout hides its chrome
   with `print:hidden`), which is how clients save a PDF.
+- **Milestones and calendar** (`milestone`, `src/lib/milestones.ts`). A
+  milestone is a dated goal on a project, optionally tied to one of its
+  tasks, with a done toggle and a "show to the client" flag (on by default).
+  Admins manage them on the project and task pages
+  (`src/components/MilestoneSection.astro`) and from `/admin/calendar`; all
+  those forms post to `/admin/milestones`, which redirects back to `return`
+  with `?m_notice=` / `?m_error=`. The calendar shows milestones, project due
+  dates and sent/paid invoice due dates in a Monday-first month grid (tablet
+  and up), a "Coming up" agenda (the next six weeks on the current month,
+  otherwise that month) and an Overdue list; the admin home shows the next
+  few items. Clients see shared milestones read-only on their project page.
+- **Private client notes** (`client_note`, `src/lib/client-notes.ts`). The
+  Notes pop-up on `/admin/clients` (`?notes=<id>`) adds, edits and deletes
+  notes; the project page links to them. Clients never see them, and the log
+  records that a note changed but not its text.
 - Invoiced entries can't be deleted; tasks with entries can't be deleted (FK
   is `restrict`); projects with entries or invoices must be archived instead.
 - **Email** (Resend, `src/lib/email.ts`). Needs the `RESEND_API_KEY` secret
@@ -148,7 +165,8 @@ drizzle.config.ts     # drizzle-kit config
   builds the site, starts it with `scripts/test-server.mjs` on an empty
   throwaway database (`.wrangler/test-state`) and walks through every main
   feature in order: setup, clients, projects, comments, time, invoices, the
-  Stripe webhook, the activity log, money totals and 375px layout. GitHub
+  Stripe webhook, milestones and the calendar, private notes, the activity
+  log, money totals and 375px layout. GitHub
   Actions (`.github/workflows/tests.yml`) runs the type check and the tests on
   every pull request. **Add a test for every new feature**, and run
   `npm test` before opening a PR. In a sandbox with its own Chromium, set

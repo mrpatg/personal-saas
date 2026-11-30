@@ -46,6 +46,9 @@ import Avatar from '../../../components/ui/Avatar.astro';
 import ImageInput from '../../../components/ImageInput.astro';
 import { applyImageChange, readImageField } from '../../../lib/media';
 import { logActivity } from '../../../lib/activity';
+import MilestoneSection from '../../../components/MilestoneSection.astro';
+import { milestonesFor } from '../../../lib/milestones';
+import { clientNoteCount } from '../../../lib/client-notes';
 
 const admin = Astro.locals.user!; // guaranteed by src/middleware.ts
 const db = getDb();
@@ -177,6 +180,11 @@ const taskIds = tasks.map((t) => t.id);
 const [work, comments] = await Promise.all([totalsByTask(taskIds), commentCounts(taskIds)]);
 const totals = sumTotals(work.values());
 const projectInvoices = await listInvoices({ projectId: id });
+const [milestones, noteCount] = await Promise.all([milestonesFor({ projectId: id }), clientNoteCount(current.clientId)]);
+const milestoneTargets = [
+  { value: `project:${id}`, label: 'The whole project' },
+  ...tasks.map((t) => ({ value: `task:${t.id}`, label: `Task: ${t.title}` })),
+];
 const notice = {
   'project-saved': 'Project details saved.',
   created: 'Project created. Add its first tasks below.',
@@ -196,6 +204,7 @@ const iconButton =
       <h1 class="font-display text-4xl break-words sm:text-5xl">{current.name}</h1>
       <p class="mt-1 text-sm text-muted">
         For <a href={`/admin/projects?client=${current.clientId}`} class="text-primary hover:underline">{row.clientName}</a>{row.clientCompany ? ` · ${row.clientCompany}` : ''}
+        · <a href={`/admin/clients?notes=${current.clientId}`} class="text-primary hover:underline">Private notes{noteCount ? ` (${noteCount})` : ''}</a>
       </p>
     </div>
     </div>
@@ -327,6 +336,8 @@ const iconButton =
       </form>
     </Card>
   </section>
+
+  <MilestoneSection milestones={milestones} targets={milestoneTargets} returnTo={here} showTask />
 
   <!-- Project details -->
   <section id="details" class="mt-12 scroll-mt-24">
