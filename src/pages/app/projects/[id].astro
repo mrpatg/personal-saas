@@ -11,6 +11,7 @@ import CommentCount from '../../../components/CommentCount.astro';
 import { commentCounts } from '../../../lib/work';
 import Avatar from '../../../components/ui/Avatar.astro';
 import { getDb, schema } from '../../../db';
+import { milestonesFor } from '../../../lib/milestones';
 
 const user = Astro.locals.user!; // guaranteed by src/middleware.ts
 
@@ -30,7 +31,7 @@ const project = await getDb()
 if (!project) return new Response('Project not found', { status: 404 });
 
 const tasks = await projectTasks(project.id);
-const comments = await commentCounts(tasks.map((t) => t.id));
+const [comments, milestones] = await Promise.all([commentCounts(tasks.map((t) => t.id)), milestonesFor({ projectId: project.id, sharedOnly: true })]);
 const counts = countsFrom(tasks.length, tasks.filter((t) => t.status === 'done').length);
 const dates = [
   project.startDate && `Started ${formatDate(project.startDate)}`,
@@ -51,6 +52,33 @@ const dates = [
   {project.description && <p class="mt-4 max-w-2xl leading-relaxed whitespace-pre-line">{project.description}</p>}
 
   <ProgressBar class="mt-6 max-w-xl" percent={counts.percent} label={`${counts.done} of ${counts.total} tasks done · ${counts.percent}%`} />
+
+  {milestones.length > 0 && (
+    <section class="mt-10" aria-labelledby="milestones-title">
+      <h2 id="milestones-title" class="font-display text-3xl">Milestones</h2>
+      <Card class="mt-5" padded={false}>
+        <ol class="divide-y divide-line" data-milestones>
+          {milestones.map(({ milestone: m, taskTitle }) => (
+            <li class="flex items-start gap-4 px-5 py-4 sm:px-7">
+              <span
+                class={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full ring-1 ${m.completedAt ? 'bg-primary text-primary-foreground ring-primary' : 'text-transparent ring-line'}`}
+                aria-hidden="true">
+                <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+              </span>
+              <div class="min-w-0 flex-1">
+                <p class={`break-words ${m.completedAt ? 'text-muted line-through decoration-line' : 'font-medium'}`}>{m.title}</p>
+                {taskTitle && <p class="text-sm text-muted">{taskTitle}</p>}
+                {m.notes && <p class="mt-0.5 text-sm whitespace-pre-line text-muted">{m.notes}</p>}
+              </div>
+              <span class="shrink-0 text-sm text-muted tabular-nums">
+                <span class="sr-only">{m.completedAt ? 'Done, ' : ''}</span>{formatDate(m.date)}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </Card>
+    </section>
+  )}
 
   <section class="mt-10">
     <h2 class="font-display text-2xl">Tasks</h2>

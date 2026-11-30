@@ -19,6 +19,9 @@ import { inputClass } from '../../components/ui/forms';
 import Avatar from '../../components/ui/Avatar.astro';
 import ImageInput from '../../components/ImageInput.astro';
 import { applyImageChange, readImageField } from '../../lib/media';
+import { NOTE_MAX, clientNotes, noteCounts } from '../../lib/client-notes';
+import { formatWhen } from '../../lib/activity';
+import { textareaClass } from '../../components/ui/forms';
 
 /** A validation problem in the edit form; shown inside the Edit pop-up. */
 class EditError extends Error {}
@@ -110,6 +113,30 @@ if (Astro.request.method === 'POST') {
           notice = `Saved changes to ${name}.`;
         }
         editDraft = null;
+      } else if (intent === 'add-note' || intent === 'update-note') {
+        // Private notes: only admins ever see these.
+        const body = field(form, 'body').slice(0, NOTE_MAX);
+        const back = `/admin/clients?notes=${target.id}`;
+        if (form.get('delete') === '1') {
+          const note = await db.select().from(schema.clientNote).where(eq(schema.clientNote.id, field(form, 'noteId'))).get();
+          if (note && note.clientId === target.id) {
+            await db.delete(schema.clientNote).where(eq(schema.clientNote.id, note.id)).run();
+            await logClient('client.note_deleted', target, `Deleted a private note about ${target.name}`);
+          }
+          return Astro.redirect(`${back}&saved=deleted`, 303);
+        }
+        if (!body) return Astro.redirect(`${back}&saved=empty`, 303);
+        if (intent === 'add-note') {
+          await db.insert(schema.clientNote).values({ id: crypto.randomUUID(), clientId: target.id, body, authorId: admin.id }).run();
+          await logClient('client.note_added', target, `Added a private note about ${target.name}`);
+        } else {
+          const note = await db.select().from(schema.clientNote).where(eq(schema.clientNote.id, field(form, 'noteId'))).get();
+          if (note && note.clientId === target.id && note.body !== body) {
+            await db.update(schema.clientNote).set({ body }).where(eq(schema.clientNote.id, note.id)).run();
+            await logClient('client.note_updated', target, `Edited a private note about ${target.name}`);
+          }
+        }
+        return Astro.redirect(`${back}&saved=${intent === 'add-note' ? 'added' : 'updated'}`, 303);
       } else if (intent === 'send-link') {
         // Never signed in yet -> invite wording; otherwise a normal reset email.
         const session = await db.select({ id: schema.session.id }).from(schema.session).where(eq(schema.session.userId, target.id)).limit(1).get();
@@ -165,6 +192,11 @@ const editing = editSource
   : null;
 if (editError && !editing) error = editError;
 const editFormKey = editing ? `${editing.id}-${Date.now()}` : '';
+// The private Notes pop-up (?notes=<id>).
+const notesFor = clients.find((c) => c.id === Astro.url.searchParams.get('notes')) ?? null;
+const notes = notesFor ? await clientNotes(notesFor.id) : [];
+const counts = await noteCounts();
+const notesNotice = { added: 'Note saved.', updated: 'Note updated.', deleted: 'Note deleted.', empty: 'Write something before saving.' }[Astro.url.searchParams.get('saved') ?? ''];
 const dateFmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 ---
 
@@ -222,6 +254,10 @@ const dateFmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric
                   <a href={`?edit=${c.id}`} class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-sm text-primary transition hover:bg-primary-soft" aria-label={`Edit ${c.name}`}>
                     <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
                     Edit
+                  </a>
+                  <a href={`?notes=${c.id}`} class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm text-primary transition hover:bg-primary-soft" aria-label={`Private notes about ${c.name}`}>
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm7 0v5h5M9 13h6m-6 4h4" /></svg>
+                    Notes{counts.get(c.id) ? ` (${counts.get(c.id)})` : ''}
                   </a>
                 </div>
               </div>
@@ -364,6 +400,74 @@ const dateFmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric
       </div>
     </dialog>
   )}
+
+  <!-- Private notes (pop-up; opened by a client's Notes link) -->
+  {notesFor && (
+    <dialog
+      id="client-notes"
+      open
+      data-autoopen
+      aria-labelledby="client-notes-title"
+      class="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-3xl bg-surface p-0 text-ink shadow-lift ring-1 ring-line backdrop:bg-ink/40 backdrop:backdrop-blur-sm">
+      <div class="p-6 sm:p-8">
+        <div class="flex items-start justify-between gap-4">
+          <div class="flex min-w-0 items-center gap-3">
+            <Avatar name={notesFor.name} src={notesFor.image} size="sm" />
+            <div class="min-w-0">
+              <h2 id="client-notes-title" class="font-display text-3xl">Notes</h2>
+              <p class="truncate text-sm text-muted">{notesFor.name}{notesFor.company ? ` · ${notesFor.company}` : ''}</p>
+            </div>
+          </div>
+          <form method="dialog">
+            <button type="submit" formnovalidate class="-m-2 rounded-full p-2 text-muted transition hover:bg-primary-soft hover:text-ink" aria-label="Close">
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+            </button>
+          </form>
+        </div>
+        <p class="mt-3 flex items-center gap-2 text-xs text-muted">
+          <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+          Private. Only admins can see these; {notesFor.name.split(' ')[0]} never does.
+        </p>
+        {notesNotice && <p role="status" class="mt-4 rounded-2xl bg-primary-soft px-4 py-3 text-sm text-primary">{notesNotice}</p>}
+
+        <form method="post" class="mt-5">
+          <input type="hidden" name="intent" value="add-note" />
+          <input type="hidden" name="userId" value={notesFor.id} />
+          <label class="block text-sm font-medium">
+            New note
+            <textarea name="body" rows="3" required maxlength={NOTE_MAX} placeholder="Preferences, context from a call, things to follow up on…" class={textareaClass}></textarea>
+          </label>
+          <div class="mt-3"><Button type="submit" size="sm">Save note</Button></div>
+        </form>
+
+        {notes.length > 0 && (
+          <ul class="mt-6 space-y-3" data-notes>
+            {notes.map(({ note, authorName }) => (
+              <li class="rounded-2xl bg-canvas p-4 ring-1 ring-line">
+                <p class="text-sm leading-relaxed whitespace-pre-line break-words">{note.body}</p>
+                <p class="mt-2 text-xs text-muted">
+                  {formatWhen(note.createdAt)}{authorName ? ` · ${authorName}` : ''}{note.updatedAt.getTime() - note.createdAt.getTime() > 1000 ? ' · edited' : ''}
+                </p>
+                <details class="mt-2">
+                  <summary class="cursor-pointer list-none text-xs text-primary hover:underline">Edit</summary>
+                  <form method="post" class="mt-2">
+                    <input type="hidden" name="intent" value="update-note" />
+                    <input type="hidden" name="userId" value={notesFor.id} />
+                    <input type="hidden" name="noteId" value={note.id} />
+                    <textarea name="body" rows="3" required maxlength={NOTE_MAX} class={textareaClass}>{note.body}</textarea>
+                    <div class="mt-2 flex gap-2">
+                      <Button type="submit" size="sm">Save</Button>
+                      <Button type="submit" size="sm" variant="ghost" name="delete" value="1" formnovalidate class="text-rose-700!">Delete</Button>
+                    </div>
+                  </form>
+                </details>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </dialog>
+  )}
 </AppLayout>
 
 <script>
@@ -389,7 +493,7 @@ const dateFmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric
     });
     // Drop ?add=1 / ?edit=… so a refresh doesn't reopen it.
     dialog.addEventListener('close', () => {
-      if (/[?&](add|edit)=/.test(location.search)) history.replaceState(null, '', location.pathname);
+      if (/[?&](add|edit|notes)=/.test(location.search)) history.replaceState(null, '', location.pathname);
     });
   }
 </script>

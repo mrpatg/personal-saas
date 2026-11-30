@@ -352,3 +352,45 @@ export const media = sqliteTable('media', {
     .notNull()
     .$defaultFn(() => new Date()),
 });
+
+/**
+ * A dated milestone on a project, optionally tied to one of its tasks. The
+ * admin sees every milestone on /admin/calendar; the client sees the ones
+ * shared with them on their project page.
+ */
+export const milestone = sqliteTable(
+  'milestone',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => project.id, { onDelete: 'cascade' }),
+    /** Optional task this milestone belongs to (cleared if the task is deleted). */
+    taskId: text('task_id').references(() => task.id, { onDelete: 'set null' }),
+    title: text('title').notNull(),
+    /** Calendar date, YYYY-MM-DD. */
+    date: text('date').notNull(),
+    notes: text('notes'),
+    /** Shown on the client's project page. */
+    sharedWithClient: integer('shared_with_client', { mode: 'boolean' }).notNull().default(true),
+    completedAt: integer('completed_at', { mode: 'timestamp_ms' }),
+    createdById: text('created_by_id').references(() => user.id, { onDelete: 'set null' }),
+    ...timestamps,
+  },
+  (t) => [index('milestone_date_idx').on(t.date), index('milestone_project_id_idx').on(t.projectId, t.date)],
+);
+
+/** Private notes about a client. Only admins can see them; clients never do. */
+export const clientNote = sqliteTable(
+  'client_note',
+  {
+    id: text('id').primaryKey(),
+    clientId: text('client_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    body: text('body').notNull(),
+    authorId: text('author_id').references(() => user.id, { onDelete: 'set null' }),
+    ...timestamps,
+  },
+  (t) => [index('client_note_client_id_idx').on(t.clientId, t.createdAt)],
+);
