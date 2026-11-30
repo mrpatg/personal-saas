@@ -172,7 +172,7 @@ const dateFmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric
   <div class="flex flex-wrap items-end justify-between gap-4">
     <div>
       <p class="text-sm text-muted">Admin</p>
-      <h1 class="font-display text-4xl sm:text-5xl">Clients</h1>
+      <h1 class="font-display text-3xl sm:text-4xl">Clients</h1>
     </div>
     <Button href="?add=1" data-open-dialog="add-client" aria-haspopup="dialog">
       <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true"><path d={plusIcon} /></svg>
@@ -180,12 +180,12 @@ const dateFmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric
     </Button>
   </div>
 
-  {error && !openAdd && <p role="alert" class="mt-6 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</p>}
+  {error && !openAdd && <p role="alert" class="mt-6 rounded-2xl bg-danger/10 px-4 py-3 text-sm text-danger">{error}</p>}
   {notice && <p role="status" class="mt-6 rounded-2xl bg-primary-soft px-4 py-3 text-sm text-primary">{notice}</p>}
 
   {credentials && (
     <Card class="mt-6 ring-2! ring-primary!">
-      <h2 class="font-display text-2xl">{credentials.title}</h2>
+      <h2 class="font-display text-xl">{credentials.title}</h2>
       <p class="mt-1 text-sm text-muted">Send these details to the client. The password is only shown once.</p>
       <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-[auto_1fr] sm:gap-x-6">
         <dt class="text-muted">Sign-in page</dt>
@@ -254,7 +254,7 @@ const dateFmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric
                   {c.banned ? (
                     <Button type="submit" size="sm" variant="ghost" name="intent" value="enable">Re-enable</Button>
                   ) : (
-                    <Button type="submit" size="sm" variant="ghost" name="intent" value="disable" class="text-rose-700!">Disable</Button>
+                    <Button type="submit" size="sm" variant="ghost" name="intent" value="disable" class="text-danger!">Disable</Button>
                   )}
                 </form>
               </div>
@@ -275,14 +275,14 @@ const dateFmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric
   >
     <div class="p-6 sm:p-8">
       <div class="flex items-start justify-between gap-4">
-        <h2 id="add-client-title" class="font-display text-3xl">Add a client</h2>
+        <h2 id="add-client-title" class="font-display text-2xl">Add a client</h2>
         <form method="dialog">
           <button type="submit" formnovalidate class="-m-2 rounded-lg p-2 text-muted transition hover:bg-primary-soft hover:text-ink" aria-label="Close">
             <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
           </button>
         </form>
       </div>
-      {error && openAdd && <p role="alert" class="mt-4 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</p>}
+      {error && openAdd && <p role="alert" class="mt-4 rounded-2xl bg-danger/10 px-4 py-3 text-sm text-danger">{error}</p>}
       <p class="mt-1 text-sm text-muted">
         {mailOn ? 'They get an email to choose their own password, or you can set one and send it yourself.' : 'They can sign in right away with the email and password you give them.'}
       </p>
@@ -330,14 +330,14 @@ const dateFmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric
     >
       <div class="p-6 sm:p-8">
         <div class="flex items-start justify-between gap-4">
-          <h2 id="edit-client-title" class="font-display text-3xl">Edit client</h2>
+          <h2 id="edit-client-title" class="font-display text-2xl">Edit client</h2>
           <form method="dialog">
             <button type="submit" formnovalidate class="-m-2 rounded-lg p-2 text-muted transition hover:bg-primary-soft hover:text-ink" aria-label="Close">
               <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
             </button>
           </form>
         </div>
-        {editError && <p role="alert" class="mt-4 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-800">{editError}</p>}
+        {editError && <p role="alert" class="mt-4 rounded-2xl bg-danger/10 px-4 py-3 text-sm text-danger">{editError}</p>}
         <form method="post" enctype="multipart/form-data" class="mt-6 grid gap-4 sm:grid-cols-2" data-key={editFormKey}>
           <input type="hidden" name="intent" value="update-client" />
           <input type="hidden" name="userId" value={editing.id} />

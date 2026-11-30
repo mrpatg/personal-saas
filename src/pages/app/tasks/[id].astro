@@ -55,12 +55,12 @@ const comments = await taskComments(id);
 <AppLayout title={task.title} nav={clientNav} active="/app/projects" user={{ name: user.name, company: user.company ?? undefined }} signOut>
   <a href={`/app/projects/${project.id}`} class="text-sm text-muted hover:text-ink">← {project.name}</a>
   <div class="mt-3 flex flex-wrap items-start justify-between gap-4">
-    <h1 class="min-w-0 font-display text-4xl break-words sm:text-5xl">{task.title}</h1>
+    <h1 class="min-w-0 font-display text-3xl break-words sm:text-4xl">{task.title}</h1>
     <StatusBadge tone={taskStatus[task.status].tone}>{taskStatus[task.status].label}</StatusBadge>
   </div>
   {task.notes && <p class="mt-4 max-w-2xl leading-relaxed whitespace-pre-line">{task.notes}</p>}
 
-  {error && <p role="alert" class="mt-6 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</p>}
+  {error && <p role="alert" class="mt-6 rounded-2xl bg-danger/10 px-4 py-3 text-sm text-danger">{error}</p>}
 
   <div class="mt-10 max-w-3xl">
     <CommentThread comments={comments} viewerId={user.id} draft={draft} placeholder="Ask a question or share feedback on this task…" />

@@ -32,7 +32,7 @@ const older = more && rows.length ? link({ before: String(rows.at(-1)!.createdAt
 
 <AppLayout title="Activity" nav={adminNav} active="/admin/activity" user={{ name: admin.name, company: 'Admin' }} signOut>
   <p class="text-sm text-muted">Admin</p>
-  <h1 class="font-display text-4xl sm:text-5xl">Activity</h1>
+  <h1 class="font-display text-3xl sm:text-4xl">Activity</h1>
   <p class="mt-2 max-w-2xl text-muted">Who did what, and when. Times are {site.timeZone.replace('_', ' ')} time.</p>
 
   <div class="mt-8 flex flex-wrap items-center justify-between gap-3">

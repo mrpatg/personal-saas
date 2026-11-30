@@ -54,9 +54,19 @@ drizzle.config.ts     # drizzle-kit config
 - **Config-driven branding.** Read the site name, copy, contact email, colors
   and nav from `src/config/site.ts`. Use theme tokens instead of raw colors:
   `primary`, `primary-foreground`, `primary-soft`, `canvas`, `surface`, `ink`,
-  `muted`, `line` (e.g. `bg-primary`, `text-muted`, `ring-line`).
-- **Visual style:** upscale and soft. Warm ivory canvas, forest-green primary,
-  `font-display` (Instrument Serif) for headings, Inter for everything else,
+  `muted`, `line`, plus `success`, `warning`, `danger` for status (e.g.
+  `bg-primary`, `text-muted`, `ring-line`, `bg-danger/10 text-danger`). Never
+  use raw Tailwind colors (`rose-700`, `white`, ...): they break dark mode.
+- **Light and dark mode** (`src/lib/theme.ts`). `site.colors` has a `light`
+  and a `dark` palette. Everyone follows their device's setting until they
+  pick Light, Dark or "Match device" with `ThemeSwitch` (header of signed-in
+  pages, footer of public pages). It posts to `/theme`, which keeps the choice
+  in a `theme` cookie for a year; BaseLayout sets `data-theme` on `<html>`
+  while rendering, so there's no flash. Use `dark:` for the rare one-off
+  tweak. Printing and emails always use the light palette.
+- **Visual style ("Ember teal"):** modern and calm, in light and dark mode.
+  Warm aubergine-grey canvas, teal primary, Open Sans throughout
+  (`font-display` = bold, slightly tight headings),
   crisp rounded corners (no pills): `rounded-3xl` cards (16px) with `shadow-soft`,
   `rounded-2xl` inputs and inner panels, `rounded-xl` buttons, `rounded-lg`
   chips and small controls, `rounded-md` badges (radii are set in

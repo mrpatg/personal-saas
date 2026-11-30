@@ -11,6 +11,19 @@ export interface NavLink {
   href: string;
 }
 
+export interface Palette {
+  /** Main brand color: buttons, links, logo. Links use it as text, so keep it readable on `canvas`. */
+  primary: string;
+  /** Text shown on top of the primary color. */
+  primaryForeground: string;
+  /** Page background. */
+  canvas: string;
+  /** Cards and panels, a step lighter (light mode) or raised (dark mode) from the canvas. */
+  surface: string;
+  /** Main text color. */
+  ink: string;
+}
+
 export interface SiteConfig {
   /** The business behind the site. Shown in the header, footer and page titles. */
   owner: string;
@@ -59,19 +72,17 @@ export interface SiteConfig {
     footer: string;
   };
   /**
-   * Theme colors (any CSS color). They become CSS variables and Tailwind
-   * colors: `bg-primary`, `text-primary-foreground`, `bg-canvas`, `text-ink`.
-   * Lighter tints are derived automatically, e.g. `bg-primary/10`.
+   * Theme colors (any CSS color), one palette for light mode and one for dark.
+   * Visitors follow their device's setting until they pick Light or Dark with
+   * the switch in the header (see src/lib/theme.ts). The colors become CSS
+   * variables and Tailwind colors: `bg-primary`, `text-primary-foreground`,
+   * `bg-canvas`, `bg-surface`, `text-ink`. Tints such as `muted`, `line` and
+   * `primary-soft` are derived automatically. Emails and printed invoices
+   * always use the light palette.
    */
   colors: {
-    /** Main brand color: buttons, links, logo. */
-    primary: string;
-    /** Text shown on top of the primary color. */
-    primaryForeground: string;
-    /** Page background (a soft off-white reads more upscale than pure white). */
-    canvas: string;
-    /** Main text color. */
-    ink: string;
+    light: Palette;
+    dark: Palette;
   };
   /** Main navigation links. */
   nav: NavLink[];
@@ -144,10 +155,21 @@ export const site: SiteConfig = {
     footer: 'Thank you for your business.',
   },
   colors: {
-    primary: '#1f4d3a', // forest green
-    primaryForeground: '#f7f5ef',
-    canvas: '#f6f4ee', // warm ivory
-    ink: '#1b2420',
+    // "Ember teal": warm aubergine-greys with a teal accent, Open Sans throughout.
+    light: {
+      primary: '#0e7c74', // deep teal (white text on it, readable as link text)
+      primaryForeground: '#ffffff',
+      canvas: '#f6f5f3', // warm light grey
+      surface: '#ffffff',
+      ink: '#1d1820',
+    },
+    dark: {
+      primary: '#2ec4b6', // bright teal
+      primaryForeground: '#06201d',
+      canvas: '#18141a', // aubergine charcoal
+      surface: '#221d26',
+      ink: '#f5f1ee',
+    },
   },
   nav: [
     { label: 'How I help', href: '/#services' },

@@ -63,12 +63,12 @@ const clientLabel = (c: { name: string; company: string | null }) => (c.company 
   <div class="flex flex-wrap items-end justify-between gap-4">
     <div>
       <p class="text-sm text-muted">Admin</p>
-      <h1 class="font-display text-4xl sm:text-5xl">Projects</h1>
+      <h1 class="font-display text-3xl sm:text-4xl">Projects</h1>
     </div>
     <Button href="#new-project" variant="secondary">New project</Button>
   </div>
 
-  {error && <p role="alert" class="mt-6 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</p>}
+  {error && <p role="alert" class="mt-6 rounded-2xl bg-danger/10 px-4 py-3 text-sm text-danger">{error}</p>}
 
   {clients.length > 0 && (
     <form method="get" class="mt-8 flex flex-wrap items-end gap-2">
@@ -126,7 +126,7 @@ const clientLabel = (c: { name: string; company: string | null }) => (c.company 
   {clients.length > 0 && (
     <section id="new-project" class="mt-12 scroll-mt-24">
       <Card class="max-w-2xl">
-        <h2 class="font-display text-3xl">New project</h2>
+        <h2 class="font-display text-2xl">New project</h2>
         <p class="mt-1 text-sm text-muted">The client sees it in their portal right away. You can add tasks next.</p>
         <form method="post" class="mt-6 grid gap-4 sm:grid-cols-2">
           <label class="block text-sm font-medium sm:col-span-2">

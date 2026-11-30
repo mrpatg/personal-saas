@@ -3,6 +3,7 @@
 import BaseLayout from './BaseLayout.astro';
 import Logo from '../components/Logo.astro';
 import Button from '../components/ui/Button.astro';
+import ThemeSwitch from '../components/ThemeSwitch.astro';
 import { site } from '../config/site';
 
 interface Props {
@@ -38,7 +39,10 @@ const year = new Date().getFullYear();
     <footer class="border-t border-line">
       <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-5 py-8 text-sm text-muted sm:flex-row sm:px-8">
         <p>© {year} {site.owner} · {site.home.contact.area}</p>
-        <a href={`mailto:${site.contactEmail}`} class="transition hover:text-primary">{site.contactEmail}</a>
+        <div class="flex items-center gap-4">
+          <a href={`mailto:${site.contactEmail}`} class="transition hover:text-primary">{site.contactEmail}</a>
+          <ThemeSwitch />
+        </div>
       </div>
     </footer>
   </div>

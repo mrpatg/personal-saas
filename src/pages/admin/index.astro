@@ -27,26 +27,26 @@ const { rows: latest } = await recentActivity({ limit: 6 });
 
 <AppLayout title="Admin" nav={adminNav} active="/admin" user={{ name: user.name, company: 'Admin' }} signOut>
   <p class="text-sm text-muted">Admin</p>
-  <h1 class="font-display text-4xl sm:text-5xl">Hello, {user.name.split(' ')[0]}</h1>
+  <h1 class="font-display text-3xl sm:text-4xl">Hello, {user.name.split(' ')[0]}</h1>
 
   <div class="mt-8 grid grid-cols-2 gap-3 sm:max-w-2xl sm:grid-cols-3 sm:gap-4">
     <Card>
       <p class="text-sm text-muted">Active clients</p>
-      <p class="mt-2 font-display text-4xl">{clients - disabled}</p>
+      <p class="mt-2 font-display text-3xl">{clients - disabled}</p>
     </Card>
     <Card>
       <p class="text-sm text-muted">Disabled</p>
-      <p class="mt-2 font-display text-4xl">{disabled}</p>
+      <p class="mt-2 font-display text-3xl">{disabled}</p>
     </Card>
     <Card>
       <p class="text-sm text-muted">Active projects</p>
-      <p class="mt-2 font-display text-4xl">{activeProjects}</p>
+      <p class="mt-2 font-display text-3xl">{activeProjects}</p>
     </Card>
     <a href="/admin/invoices?status=open" class="col-span-2 block rounded-3xl transition hover:-translate-y-0.5 sm:col-span-3">
       <Card>
         <p class="text-sm text-muted">Outstanding invoices</p>
-        <p class="mt-2 font-display text-4xl">{formatMoney(owed.dueCents)}</p>
-        {owed.overdueCents > 0 && <p class="mt-1 text-sm text-rose-700">{formatMoney(owed.overdueCents)} overdue</p>}
+        <p class="mt-2 font-display text-3xl">{formatMoney(owed.dueCents)}</p>
+        {owed.overdueCents > 0 && <p class="mt-1 text-sm text-danger">{formatMoney(owed.overdueCents)} overdue</p>}
       </Card>
     </a>
   </div>
@@ -60,7 +60,7 @@ const { rows: latest } = await recentActivity({ limit: 6 });
 
   <section class="mt-12 max-w-3xl">
     <div class="flex items-end justify-between gap-4">
-      <h2 class="font-display text-3xl">Recent activity</h2>
+      <h2 class="font-display text-2xl">Recent activity</h2>
       <a href="/admin/activity" class="text-sm text-primary hover:underline">See all</a>
     </div>
     <ActivityList rows={latest} links class="mt-4" />

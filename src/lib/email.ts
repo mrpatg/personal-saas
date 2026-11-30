@@ -77,7 +77,7 @@ export interface TemplateInput {
 
 /** Builds matching HTML and plain-text bodies in the site's colors. */
 export function renderEmail(t: TemplateInput): { html: string; text: string } {
-  const c = site.colors;
+  const c = site.colors.light; // emails are always light
   const p = (s: string) => `<p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:${c.ink}">${escapeHtml(s).replace(/\n/g, '<br>')}</p>`;
   const quote = t.quote
     ? `<div style="margin:0 0 20px;padding:14px 16px;border-left:3px solid ${c.primary};background:${c.canvas};border-radius:8px">
@@ -86,16 +86,16 @@ export function renderEmail(t: TemplateInput): { html: string; text: string } {
       </div>`
     : '';
   const button = t.button
-    ? `<p style="margin:24px 0"><a href="${escapeHtml(t.button.url)}" style="display:inline-block;padding:12px 24px;border-radius:999px;background:${c.primary};color:${c.primaryForeground};font-size:15px;font-weight:600;text-decoration:none">${escapeHtml(t.button.label)}</a></p>`
+    ? `<p style="margin:24px 0"><a href="${escapeHtml(t.button.url)}" style="display:inline-block;padding:12px 24px;border-radius:10px;background:${c.primary};color:${c.primaryForeground};font-size:15px;font-weight:600;text-decoration:none">${escapeHtml(t.button.label)}</a></p>`
     : '';
-  const html = `<!doctype html><html><body style="margin:0;padding:0;background:${c.canvas};font-family:Inter,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif">
+  const html = `<!doctype html><html><body style="margin:0;padding:0;background:${c.canvas};font-family:'Open Sans',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif">
 <span style="display:none;max-height:0;overflow:hidden">${escapeHtml(t.preview)}</span>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${c.canvas};padding:32px 16px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px">
-<tr><td style="padding:0 4px 16px"><span style="display:inline-block;width:36px;height:36px;line-height:36px;text-align:center;border-radius:10px;background:${c.primary};color:${c.primaryForeground};font-family:Georgia,serif;font-size:16px">${escapeHtml(site.monogram)}</span>
+<tr><td style="padding:0 4px 16px"><span style="display:inline-block;width:36px;height:36px;line-height:36px;text-align:center;border-radius:10px;background:${c.primary};color:${c.primaryForeground};font-weight:700;font-size:14px">${escapeHtml(site.monogram)}</span>
 <span style="margin-left:8px;font-size:14px;font-weight:600;color:${c.ink}">${escapeHtml(site.name)}</span></td></tr>
-<tr><td style="background:#ffffff;border-radius:20px;padding:32px 28px;border:1px solid rgba(0,0,0,0.06)">
-<h1 style="margin:0 0 16px;font-family:Georgia,'Times New Roman',serif;font-weight:normal;font-size:26px;line-height:1.25;color:${c.ink}">${escapeHtml(t.heading)}</h1>
+<tr><td style="background:${c.surface};border-radius:16px;padding:32px 28px;border:1px solid rgba(0,0,0,0.06)">
+<h1 style="margin:0 0 16px;font-weight:700;font-size:24px;line-height:1.25;color:${c.ink}">${escapeHtml(t.heading)}</h1>
 ${t.paragraphs.map(p).join('\n')}
 ${quote}
 ${button}

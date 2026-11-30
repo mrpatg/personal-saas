@@ -6,6 +6,7 @@
 import BaseLayout from './BaseLayout.astro';
 import Avatar from '../components/ui/Avatar.astro';
 import Logo from '../components/Logo.astro';
+import ThemeSwitch from '../components/ThemeSwitch.astro';
 
 export interface AppNavItem {
   label: string;
@@ -37,16 +38,17 @@ const avatar = user.image !== undefined ? user.image : (Astro.locals.user?.image
   )}
   <header class="print:hidden sticky top-0 z-30 border-b border-line/70 bg-canvas/85 backdrop-blur-md">
     <div class="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 lg:px-8">
-      <Logo />
+      <Logo compact />
       <div class="flex items-center gap-3">
         <div class="hidden text-right sm:block">
           <p class="text-sm font-medium leading-tight">{user.name}</p>
           {user.company && <p class="text-xs text-muted">{user.company}</p>}
         </div>
         <Avatar name={user.name} src={avatar} size="sm" />
+        <ThemeSwitch />
         {signOut && (
           <form method="post" action="/logout">
-            <button type="submit" class="rounded-lg px-3 py-1.5 text-sm text-muted transition hover:bg-primary-soft hover:text-ink">
+            <button type="submit" class="rounded-lg px-3 py-1.5 text-sm whitespace-nowrap text-muted transition hover:bg-primary-soft hover:text-ink">
               Sign out
             </button>
           </form>
@@ -81,7 +83,7 @@ const avatar = user.image !== undefined ? user.image : (Astro.locals.user?.image
 
   <!-- Mobile tab bar -->
   <nav
-    class="print:hidden fixed inset-x-3 bottom-3 z-30 flex justify-around rounded-2xl bg-ink/90 px-2 py-1.5 shadow-lift backdrop-blur-md lg:hidden"
+    class="print:hidden fixed inset-x-3 bottom-3 z-30 flex justify-around rounded-2xl bg-surface/90 px-2 py-1.5 shadow-lift ring-1 ring-line backdrop-blur-md lg:hidden"
     style="margin-bottom: env(safe-area-inset-bottom)"
     aria-label="Main"
   >
@@ -92,7 +94,7 @@ const avatar = user.image !== undefined ? user.image : (Astro.locals.user?.image
           href={item.href}
           aria-current={isActive ? 'page' : undefined}
           class={`flex flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-[11px] transition ${
-            isActive ? 'bg-canvas/15 text-canvas' : 'text-canvas/60'
+            isActive ? 'bg-primary-soft font-semibold text-primary' : 'text-muted'
           }`}
         >
           <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={item.icon} /></svg>

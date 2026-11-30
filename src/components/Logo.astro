@@ -4,14 +4,16 @@ interface Props {
   showName?: boolean;
   /** Text next to the monogram (defaults to the app name; public pages show the owner). */
   label?: string;
+  /** Hide the text on narrow phones (the signed-in header needs the room). */
+  compact?: boolean;
 }
-const { showName = true, label = site.name } = Astro.props;
+const { showName = true, label = site.name, compact = false } = Astro.props;
 ---
 
 <a href="/" class="group flex items-center gap-3" aria-label={`${site.owner} ${site.name} home`}>
   <span
-    class="flex h-9 w-9 items-center justify-center rounded-xl bg-primary font-display text-lg text-primary-foreground shadow-soft transition group-hover:brightness-110"
+    class="flex h-9 w-9 items-center justify-center rounded-xl bg-primary font-display text-base text-primary-foreground shadow-soft transition group-hover:brightness-110"
     aria-hidden="true">{site.monogram}</span
   >
-  {showName && <span class="text-[15px] font-semibold tracking-tight">{label}</span>}
+  {showName && <span class={`text-[15px] font-semibold tracking-tight whitespace-nowrap ${compact ? 'hidden sm:inline' : ''}`}>{label}</span>}
 </a>

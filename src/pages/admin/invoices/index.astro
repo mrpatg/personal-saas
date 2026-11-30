@@ -98,12 +98,12 @@ const clientLabel = (c: { name: string; company: string | null }) => (c.company 
   <div class="flex flex-wrap items-end justify-between gap-4">
     <div>
       <p class="text-sm text-muted">Admin</p>
-      <h1 class="font-display text-4xl sm:text-5xl">Invoices</h1>
+      <h1 class="font-display text-3xl sm:text-4xl">Invoices</h1>
     </div>
     <Button href="#new-invoice" variant="secondary">New invoice</Button>
   </div>
 
-  {error && <p role="alert" class="mt-6 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</p>}
+  {error && <p role="alert" class="mt-6 rounded-2xl bg-danger/10 px-4 py-3 text-sm text-danger">{error}</p>}
 
   <!-- Money summary -->
   <section class="mt-8" aria-labelledby="money-title">
@@ -122,26 +122,26 @@ const clientLabel = (c: { name: string; company: string | null }) => (c.company 
     <div class="mt-3 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
       <Card>
         <p class="text-sm text-muted">Collected</p>
-        <p class="mt-2 font-display text-3xl text-primary">{formatMoney(money.collectedCents)}</p>
+        <p class="mt-2 font-display text-2xl text-primary">{formatMoney(money.collectedCents)}</p>
         <p class="mt-1 text-xs text-muted">{plural(money.collectedCount, 'payment')}</p>
       </Card>
       <Card>
         <p class="text-sm text-muted">Invoiced</p>
-        <p class="mt-2 font-display text-3xl">{formatMoney(money.invoicedCents)}</p>
+        <p class="mt-2 font-display text-2xl">{formatMoney(money.invoicedCents)}</p>
         <p class="mt-1 text-xs text-muted">{plural(money.invoicedCount, 'invoice')} sent</p>
       </Card>
       <a href={linkWith({ status: 'open' })} class="block rounded-3xl transition hover:-translate-y-0.5">
         <Card class="h-full">
           <p class="text-sm text-muted">Due now</p>
-          <p class="mt-2 font-display text-3xl">{formatMoney(owed.dueCents)}</p>
-          <p class={`mt-1 text-xs ${owed.overdueCents ? 'text-rose-700' : 'text-muted'}`}>
+          <p class="mt-2 font-display text-2xl">{formatMoney(owed.dueCents)}</p>
+          <p class={`mt-1 text-xs ${owed.overdueCents ? 'text-danger' : 'text-muted'}`}>
             {owed.overdueCents ? `${formatMoney(owed.overdueCents)} overdue` : plural(owed.count, 'invoice') + ' open'}
           </p>
         </Card>
       </a>
       <Card>
         <p class="text-sm text-muted">Not yet invoiced</p>
-        <p class="mt-2 font-display text-3xl">{formatMoney(totalUnbilled)}</p>
+        <p class="mt-2 font-display text-2xl">{formatMoney(totalUnbilled)}</p>
         <p class="mt-1 text-xs text-muted">Logged time and costs</p>
       </Card>
     </div>
@@ -150,7 +150,7 @@ const clientLabel = (c: { name: string; company: string | null }) => (c.company 
 
   <!-- Recent payments -->
   <section class="mt-8 max-w-3xl" aria-labelledby="payments-title">
-    <h2 id="payments-title" class="font-display text-2xl">Recent payments</h2>
+    <h2 id="payments-title" class="font-display text-xl">Recent payments</h2>
     {payments.length === 0 ? (
       <Card class="mt-3"><p class="text-sm text-muted">No payments yet. Paid invoices show up here, whether paid online or marked by hand.</p></Card>
     ) : (
@@ -215,7 +215,7 @@ const clientLabel = (c: { name: string; company: string | null }) => (c.company 
 
   <section id="new-invoice" class="mt-12 scroll-mt-24">
     <Card class="max-w-2xl">
-      <h2 class="font-display text-3xl">New invoice</h2>
+      <h2 class="font-display text-2xl">New invoice</h2>
       <p class="mt-1 text-sm text-muted">
         Pick a project to pull in its unbilled time and costs. You can review and edit everything before sending.
       </p>

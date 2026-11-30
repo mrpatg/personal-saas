@@ -24,11 +24,11 @@ const recentInvoices = invoices.slice(0, 3);
 
 <AppLayout title="Overview" nav={clientNav} active="/app" user={{ name: user.name, company: user.company ?? undefined }} signOut>
   <p class="text-sm text-muted">Welcome,</p>
-  <h1 class="font-display text-4xl sm:text-5xl">{firstName}</h1>
+  <h1 class="font-display text-3xl sm:text-4xl">{firstName}</h1>
 
   {projects.length === 0 && invoices.length === 0 ? (
     <Card class="mt-8 max-w-2xl">
-      <h2 class="font-display text-2xl">Your projects will appear here</h2>
+      <h2 class="font-display text-xl">Your projects will appear here</h2>
       <p class="mt-2 leading-relaxed text-muted">
         Once work is underway you'll see each project and its progress here. In the meantime, reach out any time at{' '}
         <a href={`mailto:${site.contactEmail}`} class="text-primary hover:underline">{site.contactEmail}</a>.
@@ -39,16 +39,16 @@ const recentInvoices = invoices.slice(0, 3);
       <div class="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <Card>
           <p class="text-sm text-muted">Active projects</p>
-          <p class="mt-2 font-display text-4xl">{active.length}</p>
+          <p class="mt-2 font-display text-3xl">{active.length}</p>
         </Card>
         <Card>
           <p class="text-sm text-muted">Open tasks</p>
-          <p class="mt-2 font-display text-4xl">{openTasks}</p>
+          <p class="mt-2 font-display text-3xl">{openTasks}</p>
         </Card>
         <a href="/app/invoices" class="col-span-2 block rounded-3xl transition hover:-translate-y-0.5 sm:col-span-1">
           <Card class={`h-full ${owed.dueCents ? 'bg-primary! text-primary-foreground ring-0!' : ''}`}>
             <p class="text-sm opacity-80">Balance due</p>
-            <p class="mt-2 font-display text-4xl">{formatMoney(owed.dueCents)}</p>
+            <p class="mt-2 font-display text-3xl">{formatMoney(owed.dueCents)}</p>
             {owed.overdueCents > 0 && <p class="mt-1 text-xs">{formatMoney(owed.overdueCents)} overdue</p>}
           </Card>
         </a>
@@ -56,7 +56,7 @@ const recentInvoices = invoices.slice(0, 3);
 
       <section class="mt-12">
         <div class="flex items-center justify-between gap-4">
-          <h2 class="font-display text-3xl">Active projects</h2>
+          <h2 class="font-display text-2xl">Active projects</h2>
           <a href="/app/projects" class="text-sm text-primary hover:underline">View all</a>
         </div>
         {active.length === 0 ? (
@@ -73,7 +73,7 @@ const recentInvoices = invoices.slice(0, 3);
       {recentInvoices.length > 0 && (
         <section class="mt-12">
           <div class="flex items-center justify-between gap-4">
-            <h2 class="font-display text-3xl">Invoices</h2>
+            <h2 class="font-display text-2xl">Invoices</h2>
             <a href="/app/invoices" class="text-sm text-primary hover:underline">View all</a>
           </div>
           <InvoiceList class="mt-5" invoices={recentInvoices} hrefFor={(id) => `/app/invoices/${id}`} />
