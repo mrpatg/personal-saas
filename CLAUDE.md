@@ -38,6 +38,7 @@ src/
   lib/notify.ts       # notification emails: invoice sent, task comments, payment received
   lib/milestones.ts   # milestones (add/edit/done/delete via handleMilestoneForm) and the admin calendar's items and month grid
   lib/client-notes.ts # private per-client notes (admin only)
+  lib/reset.ts        # "Start fresh": deletes all client data and the activity log, keeping admins
   lib/seo.ts          # structured data (ProfessionalService) for the home page, private paths for robots.txt
   lib/contact.ts      # public contact form: validation, honeypot, per-IP limit, email to the admin, activity log
   lib/activity.ts     # activity log: logActivity() (never throws), recentActivity(), subjectActivity()
@@ -188,6 +189,12 @@ drizzle.config.ts     # drizzle-kit config
   `src/lib/status.ts`) checks the live setup: database, migrations, sign-in
   secret and host, Resend key and sender domain, Stripe key and mode, the
   webhook destination and events, and failures in the last 7 days.
+- **Start fresh** (`/admin/start-fresh`, linked from the Status page,
+  `src/lib/reset.ts`). Before going live, deletes every non-admin account and
+  all projects, tasks, comments, work, invoices, milestones, notes, their
+  images and the activity log in one batch, after the admin types
+  `START FRESH`. Invoice numbering restarts at `firstInvoiceNumber`. Admins and
+  their sign-ins are kept. Its regression test runs last.
 - **Money totals** on `/admin/invoices`: Collected (paid invoices by paid
   date), Invoiced (sent or paid invoices by issue date) for Today, Week, Month,
   YTD or All time, plus Due now, Not yet invoiced and Recent payments. Dates
