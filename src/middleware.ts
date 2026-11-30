@@ -1,5 +1,7 @@
 import { defineMiddleware } from 'astro:middleware';
+import { env } from 'cloudflare:workers';
 import { getAuth, homeFor, ROLES } from './lib/auth';
+import { canonicalRedirect } from './lib/canonical';
 
 /** Path prefixes and who may open them. Anything not listed is public. */
 const protectedAreas: { prefix: string; allow: (role: string | null | undefined) => boolean }[] = [
@@ -18,6 +20,10 @@ function matches(path: string, prefix: string) {
  */
 export const onRequest = defineMiddleware(async (context, next) => {
   const path = context.url.pathname;
+  // Other custom domains (old portal subdomain, www) go to the main one.
+  const canonical = canonicalRedirect(context.url, context.request.method, String(env.PRIMARY_HOST ?? ''), String(env.AUTH_HOSTS ?? '').split(','));
+  if (canonical) return context.redirect(canonical, 301);
+
   // Auth API handles its own sessions; static/public files need no lookup.
   if (path.startsWith('/api/auth/')) return next();
 
