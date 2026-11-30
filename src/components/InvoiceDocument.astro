@@ -26,7 +26,7 @@ const taxPercent = Number((inv.taxRateBps / 100).toFixed(2));
   <div class="flex flex-wrap items-start justify-between gap-4">
     <div class="min-w-0">
       <p class="text-sm text-muted">{invoiceNumber(inv)}{projectName ? ` · ${projectName}` : ''}</p>
-      <h1 class="mt-1 font-display text-4xl break-words">{invoiceName(inv)}</h1>
+      <h1 class="mt-1 font-display text-3xl break-words">{invoiceName(inv)}</h1>
     </div>
     <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
   </div>

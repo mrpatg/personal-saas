@@ -26,15 +26,15 @@ const today = todayISO();
 const notice = Astro.url.searchParams.get('m_notice');
 const error = Astro.url.searchParams.get('m_error');
 const iconButton =
-  'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full ring-1 ring-line transition hover:ring-primary/40';
+  'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ring-1 ring-line transition hover:ring-primary/40';
 ---
 
 <section id="milestones" class="mt-10 scroll-mt-24">
   <div class="flex flex-wrap items-end justify-between gap-3">
-    <h2 class="font-display text-3xl">Milestones</h2>
+    <h2 class="font-display text-2xl">Milestones</h2>
     <a href="/admin/calendar" class="text-sm text-primary hover:underline">Open calendar</a>
   </div>
-  {error && <p role="alert" class="mt-4 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</p>}
+  {error && <p role="alert" class="mt-4 rounded-2xl bg-danger/10 px-4 py-3 text-sm text-danger">{error}</p>}
   {notice && <p role="status" class="mt-4 rounded-2xl bg-primary-soft px-4 py-3 text-sm text-primary">{notice}</p>}
 
   <Card class="mt-5" padded={false}>
@@ -60,7 +60,7 @@ const iconButton =
                 <div class="min-w-0 flex-1">
                   <p class={`font-medium break-words ${m.completedAt ? 'text-muted line-through decoration-line' : ''}`}>{m.title}</p>
                   <p class="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
-                    <span class={late ? 'font-medium text-rose-700' : ''}>{formatDate(m.date)}{late && ' · overdue'}</span>
+                    <span class={late ? 'font-medium text-danger' : ''}>{formatDate(m.date)}{late && ' · overdue'}</span>
                     {showTask && taskTitle && <span>Task: {taskTitle}</span>}
                     <span>{m.sharedWithClient ? 'Client can see it' : 'Private'}</span>
                   </p>
@@ -89,7 +89,7 @@ const iconButton =
                       </label>
                       <div class="flex flex-wrap gap-2 sm:col-span-2">
                         <Button type="submit" size="sm">Save</Button>
-                        <Button type="submit" size="sm" variant="ghost" name="delete" value="1" formnovalidate class="text-rose-700!">Delete</Button>
+                        <Button type="submit" size="sm" variant="ghost" name="delete" value="1" formnovalidate class="text-danger!">Delete</Button>
                       </div>
                     </form>
                   </details>

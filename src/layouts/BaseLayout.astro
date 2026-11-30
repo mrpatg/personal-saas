@@ -5,6 +5,7 @@
  */
 import '../styles/global.css';
 import { site } from '../config/site';
+import { themeChoice, themeCss } from '../lib/theme';
 
 interface Props {
   /** Page title; the site name is appended automatically. */
@@ -22,21 +23,19 @@ const fullTitle = Astro.props.fullTitle ?? (title ? `${title} · ${siteTitle}` :
 // Preview builds on *.workers.dev stay out of search results, so only the real domain is indexed.
 const hidden = noindex || Astro.url.hostname.endsWith('.workers.dev');
 const canonical = new URL(Astro.url.pathname, Astro.url.origin).href;
-const themeVars = [
-  `--site-primary: ${site.colors.primary}`,
-  `--site-primary-foreground: ${site.colors.primaryForeground}`,
-  `--site-canvas: ${site.colors.canvas}`,
-  `--site-ink: ${site.colors.ink}`,
-].join('; ');
+// Light/dark: the saved choice sets data-theme; without one the device's setting decides (src/lib/theme.ts).
+const choice = themeChoice(Astro.cookies);
 ---
 
 <!doctype html>
-<html lang="en" style={themeVars}>
+<html lang="en" data-theme={choice === 'system' ? undefined : choice}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content={description} />
-    <meta name="theme-color" content={site.colors.canvas} />
+    <style is:inline set:html={themeCss()}></style>
+    <meta name="theme-color" content={choice === 'dark' ? site.colors.dark.canvas : site.colors.light.canvas} media={choice === 'system' ? '(prefers-color-scheme: light)' : undefined} />
+    {choice === 'system' && <meta name="theme-color" content={site.colors.dark.canvas} media="(prefers-color-scheme: dark)" />}
     {hidden ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content={site.owner} />
@@ -47,7 +46,7 @@ const themeVars = [
     <title>{fullTitle}</title>
     <slot name="head" />
   </head>
-  <body class="min-h-dvh bg-canvas print:bg-white font-sans text-ink antialiased selection:bg-primary/15">
+  <body class="min-h-dvh bg-canvas print:bg-white font-sans text-ink antialiased selection:bg-primary/25">
     <slot />
   </body>
 </html>

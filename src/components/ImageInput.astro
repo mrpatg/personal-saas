@@ -28,7 +28,7 @@ const radius = shape === 'circle' ? 'rounded-full' : 'rounded-2xl';
     <img data-preview alt="" class={`absolute inset-0 hidden h-20 w-20 ${radius} object-cover ring-1 ring-line`} />
   </div>
   <div class="min-w-0 text-sm">
-    <label for={id} class="inline-flex h-9 cursor-pointer items-center rounded-full px-4 font-medium ring-1 ring-line transition hover:ring-primary/40">
+    <label for={id} class="inline-flex h-9 cursor-pointer items-center rounded-lg px-4 font-medium ring-1 ring-line transition hover:ring-primary/40">
       {src ? 'Change' : 'Upload'} {label.toLowerCase()}
     </label>
     <input id={id} type="file" name={name} accept="image/jpeg,image/png,image/webp,image/heic,image/heif" class="sr-only" />

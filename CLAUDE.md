@@ -24,7 +24,7 @@ future SaaS sites, so **nothing business-specific is hardcoded** outside
 src/
   config/site.ts      # ALL branding: owner, monogram, name, copy, contact email, colors, nav, home page sections
   layouts/            # BaseLayout (html shell + theme), PublicLayout (marketing), AppLayout (signed-in: sidebar + mobile tab bar)
-  components/         # Logo, and ui/ primitives: Button (pill), Card, StatusBadge
+  components/         # Logo, and ui/ primitives: Button, Card, StatusBadge
   pages/              # Routes. .astro = pages, .ts = API endpoints (e.g. health.ts)
   db/schema.ts        # Drizzle table definitions (single source of truth for the schema)
   db/index.ts         # getDb(): Drizzle client bound to env.DB
@@ -56,10 +56,23 @@ drizzle.config.ts     # drizzle-kit config
 - **Config-driven branding.** Read the site name, copy, contact email, colors
   and nav from `src/config/site.ts`. Use theme tokens instead of raw colors:
   `primary`, `primary-foreground`, `primary-soft`, `canvas`, `surface`, `ink`,
-  `muted`, `line` (e.g. `bg-primary`, `text-muted`, `ring-line`).
-- **Visual style:** upscale and soft. Warm ivory canvas, forest-green primary,
-  `font-display` (Instrument Serif) for headings, Inter for everything else,
-  pill buttons, `rounded-3xl` cards with `shadow-soft`. Mobile first: every
+  `muted`, `line`, plus `success`, `warning`, `danger` for status (e.g.
+  `bg-primary`, `text-muted`, `ring-line`, `bg-danger/10 text-danger`). Never
+  use raw Tailwind colors (`rose-700`, `white`, ...): they break dark mode.
+- **Light and dark mode** (`src/lib/theme.ts`). `site.colors` has a `light`
+  and a `dark` palette. Everyone follows their device's setting until they
+  pick Light, Dark or "Match device" with `ThemeSwitch` (header of signed-in
+  pages, footer of public pages). It posts to `/theme`, which keeps the choice
+  in a `theme` cookie for a year; BaseLayout sets `data-theme` on `<html>`
+  while rendering, so there's no flash. Use `dark:` for the rare one-off
+  tweak. Printing and emails always use the light palette.
+- **Visual style ("Ember teal"):** modern and calm, in light and dark mode.
+  Warm aubergine-grey canvas, teal primary, Open Sans throughout
+  (`font-display` = bold, slightly tight headings),
+  crisp rounded corners (no pills): `rounded-3xl` cards (16px) with `shadow-soft`,
+  `rounded-2xl` inputs and inner panels, `rounded-xl` buttons, `rounded-lg`
+  chips and small controls, `rounded-md` badges (radii are set in
+  `global.css`); `rounded-full` only for photos, dots and progress bars. Mobile first: every
   screen must work at 375px wide. Fonts are self-hosted via @fontsource.
 - **Every schema change gets a migration.** Edit `src/db/schema.ts`, run
   `npm run db:generate`, commit the new file in `migrations/`, then apply it

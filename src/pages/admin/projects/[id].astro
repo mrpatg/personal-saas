@@ -190,9 +190,9 @@ const notice = {
   created: 'Project created. Add its first tasks below.',
 }[Astro.url.searchParams.get('created') ? 'created' : (Astro.url.searchParams.get('notice') ?? '')];
 
-const smallSelect = 'h-9 rounded-full bg-canvas px-3 text-sm ring-1 ring-line outline-none focus:ring-2 focus:ring-primary';
+const smallSelect = 'h-9 rounded-lg bg-canvas px-3 text-sm ring-1 ring-line outline-none focus:ring-2 focus:ring-primary';
 const iconButton =
-  'inline-flex h-9 w-9 items-center justify-center rounded-full text-muted ring-1 ring-line transition hover:text-ink hover:ring-primary/40 disabled:opacity-30 disabled:pointer-events-none';
+  'inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted ring-1 ring-line transition hover:text-ink hover:ring-primary/40 disabled:opacity-30 disabled:pointer-events-none';
 ---
 
 <AppLayout title={current.name} nav={adminNav} active="/admin/projects" user={{ name: admin.name, company: 'Admin' }} signOut>
@@ -201,7 +201,7 @@ const iconButton =
     <div class="flex min-w-0 items-center gap-4">
     <Avatar name={current.name} src={current.image} size="lg" shape="square" />
     <div class="min-w-0">
-      <h1 class="font-display text-4xl break-words sm:text-5xl">{current.name}</h1>
+      <h1 class="font-display text-3xl break-words sm:text-4xl">{current.name}</h1>
       <p class="mt-1 text-sm text-muted">
         For <a href={`/admin/projects?client=${current.clientId}`} class="text-primary hover:underline">{row.clientName}</a>{row.clientCompany ? ` · ${row.clientCompany}` : ''}
         · <a href={`/admin/clients?notes=${current.clientId}`} class="text-primary hover:underline">Private notes{noteCount ? ` (${noteCount})` : ''}</a>
@@ -211,7 +211,7 @@ const iconButton =
     <StatusBadge tone={projectStatus[current.status].tone}>{projectStatus[current.status].label}</StatusBadge>
   </div>
 
-  {error && <p role="alert" class="mt-6 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</p>}
+  {error && <p role="alert" class="mt-6 rounded-2xl bg-danger/10 px-4 py-3 text-sm text-danger">{error}</p>}
   {notice && <p role="status" class="mt-6 rounded-2xl bg-primary-soft px-4 py-3 text-sm text-primary">{notice}</p>}
 
   <ProgressBar class="mt-6 max-w-xl" percent={counts.percent} label={`${counts.done} of ${counts.total} tasks done · ${counts.percent}%`} />
@@ -219,22 +219,22 @@ const iconButton =
   <div class="mt-8 grid grid-cols-2 gap-3 sm:max-w-2xl sm:grid-cols-3 sm:gap-4">
     <Card>
       <p class="text-sm text-muted">Time logged</p>
-      <p class="mt-2 font-display text-3xl">{formatHours(totals.minutes)}</p>
+      <p class="mt-2 font-display text-2xl">{formatHours(totals.minutes)}</p>
     </Card>
     <Card>
       <p class="text-sm text-muted">Billable</p>
-      <p class="mt-2 font-display text-3xl">{formatMoney(totals.billableCents)}</p>
+      <p class="mt-2 font-display text-2xl">{formatMoney(totals.billableCents)}</p>
     </Card>
     <Card class="col-span-2 sm:col-span-1">
       <p class="text-sm text-muted">Not yet invoiced</p>
-      <p class="mt-2 font-display text-3xl">{formatMoney(totals.unbilledCents)}</p>
+      <p class="mt-2 font-display text-2xl">{formatMoney(totals.unbilledCents)}</p>
     </Card>
   </div>
 
   <!-- Invoices -->
   <section id="invoices" class="mt-10 scroll-mt-24">
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <h2 class="font-display text-3xl">Invoices</h2>
+      <h2 class="font-display text-2xl">Invoices</h2>
       <Button href={`/admin/invoices?project=${id}#new-invoice`} size="sm" variant={totals.unbilledCents ? 'primary' : 'secondary'}>
         Invoice {totals.unbilledCents ? `${formatMoney(totals.unbilledCents)} unbilled` : 'this project'}
       </Button>
@@ -265,7 +265,7 @@ const iconButton =
 
   <!-- Tasks -->
   <section id="tasks" class="mt-10 scroll-mt-24">
-    <h2 class="font-display text-3xl">Tasks</h2>
+    <h2 class="font-display text-2xl">Tasks</h2>
     {tasks.length === 0 ? (
       <Card class="mt-5"><p class="text-muted">No tasks yet. Add the first one below.</p></Card>
     ) : (
@@ -313,7 +313,7 @@ const iconButton =
   <!-- Add task -->
   <section id="add-task" class="mt-8 scroll-mt-24">
     <Card class="max-w-2xl">
-      <h2 class="font-display text-2xl">Add a task</h2>
+      <h2 class="font-display text-xl">Add a task</h2>
       <form method="post" class="mt-5 grid gap-4 sm:grid-cols-[1fr_auto]">
         <input type="hidden" name="intent" value="add-task" />
         <label class="block text-sm font-medium">
@@ -342,7 +342,7 @@ const iconButton =
   <!-- Project details -->
   <section id="details" class="mt-12 scroll-mt-24">
     <Card class="max-w-2xl">
-      <h2 class="font-display text-2xl">Project details</h2>
+      <h2 class="font-display text-xl">Project details</h2>
       <form method="post" enctype="multipart/form-data" class="mt-5 grid gap-4 sm:grid-cols-2">
         <input type="hidden" name="intent" value="update-project" />
         <div class="sm:col-span-2">
@@ -388,8 +388,8 @@ const iconButton =
 
   <!-- Danger zone -->
   <section class="mt-8">
-    <details class="max-w-2xl rounded-3xl p-5 ring-1 ring-rose-200 sm:p-7">
-      <summary class="cursor-pointer list-none text-sm font-medium text-rose-700">Delete this project…</summary>
+    <details class="max-w-2xl rounded-3xl p-5 ring-1 ring-danger/30 sm:p-7">
+      <summary class="cursor-pointer list-none text-sm font-medium text-danger">Delete this project…</summary>
       <p class="mt-3 text-sm text-muted">
         This permanently removes the project, its {tasks.length} tasks and their comments. Projects with time or costs logged can't be deleted. To hide it from the client but keep the history, set its status to Archived instead.
       </p>
@@ -399,7 +399,7 @@ const iconButton =
           <span class="text-muted">Type <span class="font-medium text-ink">{current.name}</span> to confirm</span>
           <input name="confirm" required autocomplete="off" class={inputClass} />
         </label>
-        <button type="submit" class="h-11 rounded-full bg-rose-700 px-5 text-[15px] font-medium text-white transition hover:brightness-110">Delete project</button>
+        <button type="submit" class="h-11 rounded-xl bg-danger px-5 text-[15px] font-medium text-canvas transition hover:brightness-110">Delete project</button>
       </form>
     </details>
   </section>

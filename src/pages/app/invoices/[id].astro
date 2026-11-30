@@ -98,7 +98,7 @@ const canPay = stripeEnabled() && (status === 'sent' || status === 'overdue');
 
 <AppLayout title={invoiceName(inv)} nav={clientNav} active="/app/invoices" user={{ name: user.name, company: user.company ?? undefined }} signOut>
   <a href="/app/invoices" class="text-sm text-muted hover:text-ink print:hidden">← All invoices</a>
-  {error && <p role="alert" class="mt-4 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-800 print:hidden">{error}</p>}
+  {error && <p role="alert" class="mt-4 rounded-2xl bg-danger/10 px-4 py-3 text-sm text-danger print:hidden">{error}</p>}
   {notice && <p role="status" class="mt-4 rounded-2xl bg-primary-soft px-4 py-3 text-sm text-primary print:hidden">{notice}</p>}
 
   <div class="mt-4 grid gap-6 lg:grid-cols-[1fr_300px]">
@@ -109,7 +109,7 @@ const canPay = stripeEnabled() && (status === 'sent' || status === 'overdue');
         {status === 'paid' ? (
           <>
             <p class="text-sm text-muted">Paid</p>
-            <p class="mt-1 font-display text-5xl">{formatMoney(inv.totalCents)}</p>
+            <p class="mt-1 font-display text-4xl">{formatMoney(inv.totalCents)}</p>
             <p class="mt-1 text-sm text-muted">Received {formatDate(inv.paidDate)}. Thank you!</p>
           </>
         ) : status === 'void' ? (
@@ -120,8 +120,8 @@ const canPay = stripeEnabled() && (status === 'sent' || status === 'overdue');
         ) : (
           <>
             <p class="text-sm text-muted">Amount due</p>
-            <p class="mt-1 font-display text-5xl">{formatMoney(inv.totalCents)}</p>
-            <p class={`mt-1 text-sm ${status === 'overdue' ? 'font-medium text-rose-700' : 'text-muted'}`}>
+            <p class="mt-1 font-display text-4xl">{formatMoney(inv.totalCents)}</p>
+            <p class={`mt-1 text-sm ${status === 'overdue' ? 'font-medium text-danger' : 'text-muted'}`}>
               {status === 'overdue' ? 'Overdue since' : 'Due'} {formatDate(inv.dueDate)}
             </p>
             {canPay && (

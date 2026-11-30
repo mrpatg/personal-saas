@@ -32,7 +32,7 @@ const older = more && rows.length ? link({ before: String(rows.at(-1)!.createdAt
 
 <AppLayout title="Activity" nav={adminNav} active="/admin/activity" user={{ name: admin.name, company: 'Admin' }} signOut>
   <p class="text-sm text-muted">Admin</p>
-  <h1 class="font-display text-4xl sm:text-5xl">Activity</h1>
+  <h1 class="font-display text-3xl sm:text-4xl">Activity</h1>
   <p class="mt-2 max-w-2xl text-muted">Who did what, and when. Times are {site.timeZone.replace('_', ' ')} time.</p>
 
   <div class="mt-8 flex flex-wrap items-center justify-between gap-3">
@@ -41,7 +41,7 @@ const older = more && rows.length ? link({ before: String(rows.at(-1)!.createdAt
         <a
           href={link({ kind: key === 'all' ? undefined : key })}
           aria-current={filter === key ? 'page' : undefined}
-          class={`rounded-full px-4 py-1.5 text-sm transition ${filter === key ? 'bg-primary text-primary-foreground' : 'text-muted ring-1 ring-line hover:text-ink'}`}
+          class={`rounded-lg px-4 py-1.5 text-sm transition ${filter === key ? 'bg-primary text-primary-foreground' : 'text-muted ring-1 ring-line hover:text-ink'}`}
         >{f.label}</a>
       ))}
     </nav>
@@ -49,7 +49,7 @@ const older = more && rows.length ? link({ before: String(rows.at(-1)!.createdAt
       <form method="get" class="flex items-center gap-2">
         {filter !== 'all' && <input type="hidden" name="kind" value={filter} />}
         <label class="sr-only" for="client">Client</label>
-        <select id="client" name="client" class="block h-9 rounded-full bg-canvas px-3 text-sm ring-1 ring-line outline-none focus:ring-2 focus:ring-primary" onchange="this.form.submit()">
+        <select id="client" name="client" class="block h-9 rounded-lg bg-canvas px-3 text-sm ring-1 ring-line outline-none focus:ring-2 focus:ring-primary" onchange="this.form.submit()">
           <option value="">All clients</option>
           {clients.map((c) => <option value={c.id} selected={c.id === clientId}>{c.company ? `${c.name} (${c.company})` : c.name}</option>)}
         </select>

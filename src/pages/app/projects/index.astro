@@ -12,11 +12,11 @@ const projects = await clientProjects(user.id);
 ---
 
 <AppLayout title="Projects" nav={clientNav} active="/app/projects" user={{ name: user.name, company: user.company ?? undefined }} signOut>
-  <h1 class="font-display text-4xl sm:text-5xl">Projects</h1>
+  <h1 class="font-display text-3xl sm:text-4xl">Projects</h1>
 
   {projects.length === 0 ? (
     <Card class="mt-8 max-w-2xl">
-      <h2 class="font-display text-2xl">No projects yet</h2>
+      <h2 class="font-display text-xl">No projects yet</h2>
       <p class="mt-2 leading-relaxed text-muted">
         Once work is underway you'll see each project and its progress here. Questions in the meantime? Write to{' '}
         <a href={`mailto:${site.contactEmail}`} class="text-primary hover:underline">{site.contactEmail}</a>.

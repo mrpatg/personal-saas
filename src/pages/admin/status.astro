@@ -17,9 +17,9 @@ const state = overall(checks);
 const checkedAt = formatWhen(new Date());
 
 const look: Record<CheckState, { dot: string; label: string }> = {
-  ok: { dot: 'bg-emerald-500', label: 'Working' },
-  warn: { dot: 'bg-amber-500', label: 'Needs a look' },
-  fail: { dot: 'bg-rose-600', label: 'Not working' },
+  ok: { dot: 'bg-success', label: 'Working' },
+  warn: { dot: 'bg-warning', label: 'Needs a look' },
+  fail: { dot: 'bg-danger', label: 'Not working' },
   off: { dot: 'bg-line', label: 'Off' },
 };
 const headline = { ok: 'Everything is working', warn: 'Working, with something to look at', fail: 'Something needs fixing', off: '' }[state];
@@ -29,7 +29,7 @@ const headline = { ok: 'Everything is working', warn: 'Working, with something t
   <a href="/admin" class="text-sm text-muted hover:text-ink">← Overview</a>
   <div class="mt-3 flex flex-wrap items-end justify-between gap-4">
     <div>
-      <h1 class="font-display text-4xl sm:text-5xl">Status</h1>
+      <h1 class="font-display text-3xl sm:text-4xl">Status</h1>
       <p class="mt-2 flex items-start gap-2 text-muted">
         <span class={`mt-2 h-2.5 w-2.5 shrink-0 rounded-full ${look[state].dot}`} aria-hidden="true"></span>
         {headline} · checked {checkedAt}

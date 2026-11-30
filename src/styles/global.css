@@ -1,7 +1,20 @@
 @import "tailwindcss";
-@import "@fontsource-variable/inter";
-@import "@fontsource/instrument-serif/400.css";
-@import "@fontsource/instrument-serif/400-italic.css";
+@import "@fontsource-variable/open-sans";
+
+/*
+ * `dark:` utilities apply when the visitor picked Dark, or when their device
+ * prefers dark and they haven't picked Light (see src/lib/theme.ts).
+ */
+@custom-variant dark {
+  &:where([data-theme=dark], [data-theme=dark] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme=light]), :root:not([data-theme=light]) *) {
+      @slot;
+    }
+  }
+}
 
 /*
  * Theme tokens. Colors come from src/config/site.ts: BaseLayout sets the
@@ -14,15 +27,60 @@
   --color-canvas: var(--site-canvas);
   --color-ink: var(--site-ink);
   --color-muted: color-mix(in oklab, var(--site-ink) 62%, var(--site-canvas));
-  --color-line: color-mix(in oklab, var(--site-ink) 11%, var(--site-canvas));
-  --color-surface: color-mix(in oklab, white 70%, var(--site-canvas));
-  --color-primary-soft: color-mix(in oklab, var(--site-primary) 10%, var(--site-canvas));
+  --color-line: color-mix(in oklab, var(--site-ink) 12%, var(--site-canvas));
+  --color-surface: var(--site-surface);
+  --color-primary-soft: color-mix(in oklab, var(--site-primary) 12%, var(--site-canvas));
+  --color-success: var(--status-success);
+  --color-warning: var(--status-warning);
+  --color-danger: var(--status-danger);
 
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Instrument Serif", ui-serif, Georgia, serif;
+  /* Open Sans throughout; headings (font-display) are bold and slightly tight. */
+  --font-sans: "Open Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Open Sans Variable", ui-sans-serif, system-ui, sans-serif;
 
-  --shadow-soft: 0 1px 2px rgb(20 30 25 / 0.04), 0 8px 24px -8px rgb(20 30 25 / 0.08);
-  --shadow-lift: 0 2px 4px rgb(20 30 25 / 0.05), 0 18px 40px -12px rgb(20 30 25 / 0.16);
+  /*
+   * Corner radii, tightened from Tailwind's defaults so corners read as
+   * deliberately rounded but crisp (no pills, no big sweeping curves).
+   * Cards use rounded-3xl, inputs and inner panels rounded-2xl, buttons
+   * rounded-xl, chips and small controls rounded-lg, badges rounded-md.
+   */
+  --radius-md: 0.3125rem; /* 5px */
+  --radius-lg: 0.5rem; /* 8px */
+  --radius-xl: 0.625rem; /* 10px */
+  --radius-2xl: 0.75rem; /* 12px */
+  --radius-3xl: 1rem; /* 16px */
+
+  --shadow-soft: 0 1px 2px rgb(var(--shadow-rgb) / 0.05), 0 8px 24px -8px rgb(var(--shadow-rgb) / 0.1);
+  --shadow-lift: 0 2px 4px rgb(var(--shadow-rgb) / 0.06), 0 18px 40px -12px rgb(var(--shadow-rgb) / 0.2);
+}
+
+/* Status colors and shadow tint, per mode. Use as text-danger, bg-success/10, ring-warning/30. */
+:root {
+  --status-success: #13804f;
+  --status-warning: #b45309;
+  --status-danger: #c0362c;
+  --shadow-rgb: 29 24 32;
+}
+:root[data-theme=dark] {
+  --status-success: #5ccf8f;
+  --status-warning: #f5a524;
+  --status-danger: #ff7b6e;
+  --shadow-rgb: 0 0 0;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme=light]) {
+    --status-success: #5ccf8f;
+    --status-warning: #f5a524;
+    --status-danger: #ff7b6e;
+    --shadow-rgb: 0 0 0;
+  }
+}
+@media print {
+  :root, :root[data-theme=dark] {
+    --status-success: #13804f;
+    --status-warning: #b45309;
+    --status-danger: #c0362c;
+  }
 }
 
 @layer base {
@@ -30,8 +88,9 @@
     -webkit-tap-highlight-color: transparent;
     scroll-behavior: smooth;
   }
-  body {
-    font-feature-settings: "cv11", "ss01";
+  .font-display {
+    font-weight: 700;
+    letter-spacing: -0.02em;
   }
   :focus-visible {
     outline: 2px solid var(--site-primary);

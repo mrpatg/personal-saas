@@ -44,7 +44,7 @@ const dates = [
   <div class="mt-3 flex flex-wrap items-start justify-between gap-4">
     <div class="flex min-w-0 items-center gap-4">
       <Avatar name={project.name} src={project.image} size="lg" shape="square" />
-      <h1 class="min-w-0 font-display text-4xl break-words sm:text-5xl">{project.name}</h1>
+      <h1 class="min-w-0 font-display text-3xl break-words sm:text-4xl">{project.name}</h1>
     </div>
     <StatusBadge tone={projectStatus[project.status].tone}>{projectStatus[project.status].label}</StatusBadge>
   </div>
@@ -55,7 +55,7 @@ const dates = [
 
   {milestones.length > 0 && (
     <section class="mt-10" aria-labelledby="milestones-title">
-      <h2 id="milestones-title" class="font-display text-3xl">Milestones</h2>
+      <h2 id="milestones-title" class="font-display text-2xl">Milestones</h2>
       <Card class="mt-5" padded={false}>
         <ol class="divide-y divide-line" data-milestones>
           {milestones.map(({ milestone: m, taskTitle }) => (
@@ -81,7 +81,7 @@ const dates = [
   )}
 
   <section class="mt-10">
-    <h2 class="font-display text-3xl">Tasks</h2>
+    <h2 class="font-display text-2xl">Tasks</h2>
     {tasks.length === 0 ? (
       <Card class="mt-5"><p class="text-muted">The task list for this project is being put together.</p></Card>
     ) : (

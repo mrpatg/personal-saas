@@ -38,6 +38,47 @@ test('the public home page shows the offer and fits a phone', async ({ page }) =
   await expectNoSidewaysScroll(page);
 });
 
+const canvas = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+
+test('the theme follows the device until a visitor picks Light or Dark', async ({ browser }) => {
+  const ctx = await browser.newContext({ colorScheme: 'dark' });
+  const page = await ctx.newPage();
+  await page.goto('/');
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme');
+  const deviceDark = await canvas(page);
+
+  await page.click('[data-theme-switch] button[value=light]');
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  const light = await canvas(page);
+  expect(light).not.toBe(deviceDark);
+  await expect(page.locator('[data-theme-switch] button[value=light]')).toHaveAttribute('aria-pressed', 'true');
+
+  await page.goto('/login');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light'); // remembered on other pages
+
+  await page.goto('/');
+  await page.click('[data-theme-switch] button[value=dark]');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  expect(await canvas(page)).toBe(deviceDark);
+
+  await page.click('[data-theme-switch] button[value=system]');
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme');
+  await ctx.close();
+
+  const lightDevice = await (await browser.newContext({ colorScheme: 'light' })).newPage();
+  await lightDevice.goto('/');
+  expect(await canvas(lightDevice)).toBe(light);
+  await lightDevice.context().close();
+});
+
+test('the theme switch only returns to pages on this site', async ({ request }) => {
+  const res = await request.post('/theme', { form: { theme: 'dark', next: 'https://example.com/' }, maxRedirects: 0 });
+  expect(res.status()).toBe(303);
+  expect(res.headers()['location']).toBe('/');
+  expect(res.headers()['set-cookie']).toContain('theme=dark');
+});
+
 test('search engines get a title, structured data, robots.txt and a sitemap', async ({ page, request }) => {
   await page.goto('/');
   await expect(page).toHaveTitle(/Software Developer/);
@@ -181,6 +222,7 @@ test('editing a client to an email already in use is refused', async () => {
 test('clients sign in to their own area and cannot open the admin area', async () => {
   await signIn(client, CLIENT);
   await expect(client).toHaveURL(/\/app$/);
+  await expect(client.locator('header [data-theme-switch]')).toBeVisible();
   await client.goto('/admin');
   await expect(client).toHaveURL(/\/app$/);
 });

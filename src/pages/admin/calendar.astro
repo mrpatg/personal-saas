@@ -52,14 +52,14 @@ const error = Astro.url.searchParams.get('m_error');
 const defaultDate = parseDate(Astro.url.searchParams.get('date') ?? '') ?? (monthOf(today) === month ? today : `${month}-01`);
 const openAdd = Astro.url.searchParams.has('add');
 const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const pill = 'inline-flex h-9 items-center rounded-full px-4 text-sm ring-1 ring-line transition hover:ring-primary/40';
+const pill = 'inline-flex h-9 items-center rounded-lg px-4 text-sm ring-1 ring-line transition hover:ring-primary/40';
 ---
 
 <AppLayout title="Calendar" nav={adminNav} active="/admin/calendar" user={{ name: admin.name, company: 'Admin' }} signOut>
   <div class="flex flex-wrap items-end justify-between gap-4">
     <div>
       <p class="text-sm text-muted">Admin</p>
-      <h1 class="font-display text-4xl sm:text-5xl">Calendar</h1>
+      <h1 class="font-display text-3xl sm:text-4xl">Calendar</h1>
     </div>
     <Button href="?add=1" data-open-dialog="add-milestone" aria-haspopup="dialog">
       <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
@@ -67,14 +67,14 @@ const pill = 'inline-flex h-9 items-center rounded-full px-4 text-sm ring-1 ring
     </Button>
   </div>
 
-  {error && <p role="alert" class="mt-6 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</p>}
+  {error && <p role="alert" class="mt-6 rounded-2xl bg-danger/10 px-4 py-3 text-sm text-danger">{error}</p>}
   {notice && <p role="status" class="mt-6 rounded-2xl bg-primary-soft px-4 py-3 text-sm text-primary">{notice}</p>}
 
   {overdue.length > 0 && (
     <section class="mt-6" aria-labelledby="overdue-title" data-overdue>
-      <Card class="ring-rose-200!">
-        <h2 id="overdue-title" class="flex items-center gap-2 text-sm font-semibold text-rose-800">
-          <span class="h-2 w-2 rounded-full bg-rose-500" aria-hidden="true"></span>
+      <Card class="ring-danger/40!">
+        <h2 id="overdue-title" class="flex items-center gap-2 text-sm font-semibold text-danger">
+          <span class="h-2 w-2 rounded-full bg-danger" aria-hidden="true"></span>
           Overdue ({overdue.length})
         </h2>
         <ul class="mt-3 space-y-2">
@@ -91,7 +91,7 @@ const pill = 'inline-flex h-9 items-center rounded-full px-4 text-sm ring-1 ring
 
   <!-- Month navigation -->
   <div class="mt-8 flex flex-wrap items-center justify-between gap-3">
-    <h2 class="font-display text-3xl" data-month={month}>{monthTitle}</h2>
+    <h2 class="font-display text-2xl" data-month={month}>{monthTitle}</h2>
     <div class="flex items-center gap-2">
       <a href={`?month=${shiftMonth(month, -1)}`} class={`${pill} px-3!`} aria-label="Previous month">
         <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
@@ -131,7 +131,7 @@ const pill = 'inline-flex h-9 items-center rounded-full px-4 text-sm ring-1 ring
                   href={`?month=${month}&add=1&date=${day}`}
                   data-open-dialog="add-milestone"
                   data-date={day}
-                  class="flex h-7 w-7 items-center justify-center rounded-full text-muted opacity-0 transition group-hover:opacity-100 hover:bg-primary-soft hover:text-primary focus:opacity-100"
+                  class="flex h-7 w-7 items-center justify-center rounded-lg text-muted opacity-0 transition group-hover:opacity-100 hover:bg-primary-soft hover:text-primary focus:opacity-100"
                   aria-label={`Add a milestone on ${formatDate(day)}`}>
                   <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
                 </a>
@@ -142,7 +142,7 @@ const pill = 'inline-flex h-9 items-center rounded-full px-4 text-sm ring-1 ring
                     <a
                       href={i.href}
                       title={`${i.title} · ${i.context}`}
-                      class={`block truncate rounded-lg px-2 py-0.5 text-xs transition hover:brightness-95 ${calendarKinds[i.kind].chip} ${i.done ? 'line-through opacity-60' : ''} ${i.overdue ? 'ring-1 ring-rose-300' : ''}`}>
+                      class={`block truncate rounded-lg px-2 py-0.5 text-xs transition hover:brightness-95 ${calendarKinds[i.kind].chip} ${i.done ? 'line-through opacity-60' : ''} ${i.overdue ? 'ring-1 ring-danger/40' : ''}`}>
                       {i.title}
                     </a>
                   </li>
@@ -160,7 +160,7 @@ const pill = 'inline-flex h-9 items-center rounded-full px-4 text-sm ring-1 ring
 
   <!-- Agenda -->
   <section class="mt-8" aria-labelledby="agenda-title">
-    <h2 id="agenda-title" class="font-display text-2xl">{isThisMonth ? 'Coming up' : monthTitle}</h2>
+    <h2 id="agenda-title" class="font-display text-xl">{isThisMonth ? 'Coming up' : monthTitle}</h2>
     {agendaDays.length === 0 ? (
       <Card class="mt-4">
         <p class="text-sm text-muted">Nothing scheduled {isThisMonth ? 'in the next six weeks' : `in ${monthTitle}`}. <a href="?add=1" data-open-dialog="add-milestone" class="text-primary hover:underline">Add a milestone</a>.</p>
@@ -219,9 +219,9 @@ const pill = 'inline-flex h-9 items-center rounded-full px-4 text-sm ring-1 ring
     class="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-3xl bg-surface p-0 text-ink shadow-lift ring-1 ring-line backdrop:bg-ink/40 backdrop:backdrop-blur-sm">
     <div class="p-6 sm:p-8">
       <div class="flex items-start justify-between gap-4">
-        <h2 id="add-milestone-title" class="font-display text-3xl">Add a milestone</h2>
+        <h2 id="add-milestone-title" class="font-display text-2xl">Add a milestone</h2>
         <form method="dialog">
-          <button type="submit" formnovalidate class="-m-2 rounded-full p-2 text-muted transition hover:bg-primary-soft hover:text-ink" aria-label="Close">
+          <button type="submit" formnovalidate class="-m-2 rounded-lg p-2 text-muted transition hover:bg-primary-soft hover:text-ink" aria-label="Close">
             <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
           </button>
         </form>
