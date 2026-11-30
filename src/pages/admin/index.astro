@@ -11,6 +11,9 @@ import { formatMoney } from '../../lib/work';
 import { outstanding } from '../../lib/invoices';
 import { recentActivity } from '../../lib/activity';
 import ActivityList from '../../components/ActivityList.astro';
+import { calendarKinds, upcomingItems } from '../../lib/milestones';
+import { formatDate } from '../../lib/projects';
+import StatusBadge from '../../components/ui/StatusBadge.astro';
 
 const user = Astro.locals.user!; // guaranteed by src/middleware.ts
 const db = getDb();
@@ -23,6 +26,7 @@ const [clients, disabled, activeProjects] = await Promise.all([
 ]);
 const owed = await outstanding();
 const { rows: latest } = await recentActivity({ limit: 6 });
+const upcoming = await upcomingItems(30, 6);
 ---
 
 <AppLayout title="Admin" nav={adminNav} active="/admin" user={{ name: user.name, company: 'Admin' }} signOut>
@@ -53,10 +57,38 @@ const { rows: latest } = await recentActivity({ limit: 6 });
 
   <div class="mt-8 flex flex-wrap gap-3">
     <Button href="/admin/projects">Manage projects</Button>
+    <Button href="/admin/calendar" variant="secondary">Calendar</Button>
     <Button href="/admin/invoices" variant="secondary">Invoices</Button>
     <Button href="/admin/clients" variant="secondary">Manage clients</Button>
     <Button href="/admin/status" variant="ghost">System status</Button>
   </div>
+
+  <section class="mt-12 max-w-3xl" aria-labelledby="upcoming-title">
+    <div class="flex items-end justify-between gap-4">
+      <h2 id="upcoming-title" class="font-display text-3xl">Coming up</h2>
+      <a href="/admin/calendar" class="text-sm text-primary hover:underline">Calendar</a>
+    </div>
+    <Card class="mt-4" padded={false}>
+      {upcoming.length === 0 ? (
+        <p class="px-5 py-4 text-sm text-muted sm:px-7">Nothing due in the next 30 days. Add milestones from a project or the <a href="/admin/calendar" class="text-primary hover:underline">calendar</a>.</p>
+      ) : (
+        <ul class="divide-y divide-line" data-upcoming>
+          {upcoming.map((i) => (
+            <li>
+              <a href={i.href} class="flex items-center gap-3 px-5 py-3 transition hover:bg-primary-soft/50 sm:px-7">
+                <span class={`h-2.5 w-2.5 shrink-0 rounded-full ${calendarKinds[i.kind].dot}`} aria-hidden="true"></span>
+                <span class="min-w-0 flex-1">
+                  <span class="block truncate text-sm font-medium">{i.title}</span>
+                  <span class="block truncate text-xs text-muted">{i.context}</span>
+                </span>
+                {i.overdue ? <StatusBadge tone="danger">{formatDate(i.date)}</StatusBadge> : <span class="shrink-0 text-sm text-muted tabular-nums">{formatDate(i.date)}</span>}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  </section>
 
   <section class="mt-12 max-w-3xl">
     <div class="flex items-end justify-between gap-4">
