@@ -101,6 +101,9 @@ const sent = Astro.url.searchParams.has('sent');
                   <span class="text-sm leading-snug text-ink/80">{w.result.label}</span>
                 </div>
               )}
+              {w.caseStudy && (
+                <a href={`/work/${w.caseStudy}`} class="mt-5 text-sm font-medium text-primary hover:underline underline-offset-4">Read the case study →</a>
+              )}
             </article>
           ))}
         </div>

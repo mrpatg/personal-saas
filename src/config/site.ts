@@ -114,8 +114,8 @@ export interface SiteConfig {
     problems: { heading: string; items: string[] };
     /** What you offer, written as outcomes. */
     services: { heading: string; intro: string; items: { title: string; body: string }[] };
-    /** Short, anonymised examples of past work. `result` is an optional headline number. */
-    work: { heading: string; items: { title: string; body: string; result?: { value: string; label: string } }[] };
+    /** Short, anonymised examples of past work. `result` is an optional headline number; `caseStudy` is the slug of its full write-up in src/config/case-studies.ts. */
+    work: { heading: string; items: { title: string; body: string; result?: { value: string; label: string }; caseStudy?: string }[] };
     /** How working together goes, in a few steps. */
     steps: { heading: string; items: { title: string; body: string }[] };
     /** A short personal introduction. `photo` is a path in public/, or null for the monogram. */
@@ -223,6 +223,7 @@ export const site: SiteConfig = {
           title: 'Bringing a website’s traffic back',
           body: 'An inherited WordPress site had lost nearly all of its visitors. I traced it to Google ranking it down for failing page-speed checks, fixed the performance problems, removed redundant plugins and brought the load times down.',
           result: { value: '75k+', label: 'daily active users again, up from near zero' },
+          caseStudy: 'wordpress-speed-traffic-recovery',
         },
       ],
     },

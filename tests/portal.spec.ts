@@ -132,6 +132,35 @@ test('the contact form checks its fields and records the message', async ({ page
   expect(sql("SELECT id FROM activity_log WHERE action = 'contact.message'")).toHaveLength(1);
 });
 
+test('case study pages tell the story and end in booking a consultation', async ({ page, request }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  // The home page links each write-up to its case study.
+  await page.goto('/');
+  const link = page.locator('#work a[href^="/work/"]').first();
+  const href = (await link.getAttribute('href'))!;
+  await link.click();
+  await expect(page).toHaveURL(href);
+  await expect(page.locator('h1')).not.toBeEmpty();
+  await expect(page).toHaveTitle(/·/);
+  await expect(page.locator('#story h2').first()).toBeVisible();
+  const ld = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent()) ?? '{}');
+  expect(ld['@type']).toBe('Article');
+  // Every call to action goes to a page that exists.
+  const ctas = page.locator('[data-consult-cta]');
+  await expect(ctas.first()).toHaveText(/consultation/i);
+  for (const target of await ctas.evaluateAll((els) => els.map((a) => a.getAttribute('href')!))) {
+    expect((await request.get(target.split('#')[0] || '/')).status(), target).toBe(200);
+  }
+  await expectNoSidewaysScroll(page);
+
+  // The list page shows it, it's in the sitemap, and unknown ones are 404.
+  await page.goto('/work');
+  await expect(page.locator(`[data-case-study][href="${href}"]`)).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  expect(await (await request.get('/sitemap.xml')).text()).toContain(href);
+  expect((await request.get('/work/no-such-case-study')).status()).toBe(404);
+});
+
 test('a fresh site sends visitors to first-time setup', async ({ page }) => {
   await page.goto('/login');
   await expect(page).toHaveURL(/\/setup$/);

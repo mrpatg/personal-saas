@@ -1,0 +1,155 @@
+---
+/**
+ * One case study landing page. Content comes from src/config/case-studies.ts;
+ * the page ends in a call to book a consultation (CONSULT_CTA).
+ */
+import PublicLayout from '../../layouts/PublicLayout.astro';
+import Button from '../../components/ui/Button.astro';
+import { site } from '../../config/site';
+import { CONTACT_FALLBACK, caseStudies, clientLabel, findCaseStudy } from '../../config/case-studies';
+import { caseStudyJsonLd, consultCta } from '../../lib/case-studies';
+
+const study = findCaseStudy(Astro.params.slug);
+if (!study) return new Response('Not found', { status: 404 });
+
+const cta = consultCta();
+const others = caseStudies.filter((c) => c.slug !== study.slug);
+const named = study.client.name && study.client.url;
+---
+
+<PublicLayout title={study.title} description={study.summary}>
+  <script type="application/ld+json" slot="head" set:html={caseStudyJsonLd(study, Astro.url.origin, site.owner)} />
+
+  <!-- Hero -->
+  <section class="relative overflow-hidden">
+    <div class="pointer-events-none absolute -top-40 left-1/2 h-[520px] w-[900px] -translate-x-1/2 rounded-full bg-primary/10 blur-3xl" aria-hidden="true"></div>
+    <div class="relative mx-auto max-w-3xl px-5 pt-12 pb-14 sm:px-8 sm:pt-20 sm:pb-20">
+      <a href="/work" class="block w-fit text-sm text-muted transition hover:text-primary">← All case studies</a>
+      <p class="mt-6 inline-flex rounded-lg bg-surface px-4 py-1.5 text-xs font-medium tracking-wide text-muted ring-1 ring-line">{study.eyebrow}</p>
+      <h1 class="mt-5 font-display text-4xl leading-[1.05] tracking-tight text-balance sm:text-6xl">{study.headline}</h1>
+      <p class="mt-6 text-lg leading-relaxed text-pretty text-muted">{study.intro}</p>
+      <p class="mt-6 text-sm text-muted">
+        Client:{' '}
+        {named ? (
+          <a href={study.client.url} rel="noopener" class="font-medium text-ink underline underline-offset-4 hover:text-primary">{study.client.name}</a>
+        ) : (
+          <span class="font-medium text-ink">{clientLabel(study)}</span>
+        )}
+      </p>
+      <ul class="mt-3 flex flex-wrap gap-2" aria-label="Kind of work">
+        {study.services.map((s) => <li class="rounded-lg bg-primary-soft px-3 py-1 text-xs font-medium text-primary">{s}</li>)}
+      </ul>
+      <div class="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
+        <Button href={cta.href} size="lg" class="w-full sm:w-auto" data-consult-cta>{cta.label}</Button>
+        <a href="#story" class="text-center text-sm font-medium text-muted transition hover:text-primary sm:ml-3">Read how it went ↓</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Results -->
+  {study.results.length > 0 && (
+    <section class="border-t border-line bg-surface/60" aria-label="Results">
+      <div class="mx-auto max-w-5xl px-5 py-12 sm:px-8 sm:py-16">
+        <ul class={`grid gap-3 sm:gap-4 ${study.results.length >= 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
+          {study.results.map((r) => (
+            <li class="rounded-3xl bg-canvas p-6 ring-1 ring-line">
+              <p class="font-display text-3xl text-primary text-balance">{r.value}</p>
+              <p class="mt-2 text-sm leading-snug text-pretty text-muted">{r.label}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )}
+
+  <!-- The story -->
+  <section id="story" class="scroll-mt-16 border-t border-line">
+    <div class="mx-auto max-w-3xl space-y-12 px-5 py-16 sm:px-8 sm:py-20">
+      {study.sections.map((s) => (
+        <div>
+          <h2 class="font-display text-2xl sm:text-3xl">{s.heading}</h2>
+          {s.paragraphs?.map((p) => <p class="mt-4 text-lg leading-relaxed text-pretty text-muted">{p}</p>)}
+          {s.bullets && (
+            <ul class="mt-5 space-y-3">
+              {s.bullets.map((b) => (
+                <li class="flex gap-3">
+                  <span class="mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary" aria-hidden="true">
+                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" class="h-3 w-3"><path d="m5 10.5 3.2 3L15 6.5" /></svg>
+                  </span>
+                  <span class="leading-relaxed text-pretty">{b}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ))}
+
+      {study.images && study.images.length > 0 && (
+        <div class="grid gap-4 sm:grid-cols-2">
+          {study.images.map((img) => (
+            <figure class="overflow-hidden rounded-3xl bg-surface shadow-soft ring-1 ring-line">
+              <img src={img.src} alt={img.alt} loading="lazy" class="w-full" />
+              {img.caption && <figcaption class="px-5 py-3 text-sm text-muted">{img.caption}</figcaption>}
+            </figure>
+          ))}
+        </div>
+      )}
+
+      {study.quote && (
+        <figure class="rounded-3xl bg-primary-soft p-7 sm:p-8">
+          <blockquote class="font-display text-xl leading-snug text-pretty sm:text-2xl">“{study.quote.text}”</blockquote>
+          <figcaption class="mt-4 text-sm text-muted">{study.quote.author}</figcaption>
+        </figure>
+      )}
+    </div>
+  </section>
+
+  <!-- Sound familiar? -->
+  {study.signs.items.length > 0 && (
+    <section class="border-t border-line bg-surface/60" aria-labelledby="signs-title">
+      <div class="mx-auto max-w-5xl px-5 py-16 sm:px-8 sm:py-20">
+        <h2 id="signs-title" class="text-center font-display text-3xl sm:text-4xl">{study.signs.heading}</h2>
+        <ul class="mt-10 grid gap-3 sm:grid-cols-2 sm:gap-4">
+          {study.signs.items.map((item) => (
+            <li class="flex gap-4 rounded-3xl bg-canvas p-6 ring-1 ring-line">
+              <span class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-soft font-display text-base text-primary" aria-hidden="true">?</span>
+              <p class="leading-relaxed text-pretty">{item}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )}
+
+  <!-- Call to action -->
+  <section id="consult" class="scroll-mt-16 bg-primary text-primary-foreground" aria-labelledby="cta-title">
+    <div class="mx-auto max-w-3xl px-5 py-16 text-center sm:px-8 sm:py-24">
+      <h2 id="cta-title" class="font-display text-3xl text-balance sm:text-5xl">{study.cta.heading}</h2>
+      <p class="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-pretty opacity-85">{study.cta.body}</p>
+      <div class="mt-9 flex flex-col items-center gap-4">
+        <Button href={cta.href} variant="secondary" size="lg" class="w-full sm:w-auto" data-consult-cta>{cta.label}</Button>
+        {cta.href !== CONTACT_FALLBACK.href && (
+          <a href={CONTACT_FALLBACK.href} class="text-sm underline underline-offset-4 opacity-85 hover:opacity-100">{CONTACT_FALLBACK.label}</a>
+        )}
+      </div>
+      <p class="mt-8 text-sm opacity-75">{site.home.contact.area}</p>
+    </div>
+  </section>
+
+  <!-- More case studies -->
+  {others.length > 0 && (
+    <section class="border-t border-line" aria-labelledby="more-title">
+      <div class="mx-auto max-w-5xl px-5 py-14 sm:px-8">
+        <h2 id="more-title" class="font-display text-2xl">More case studies</h2>
+        <div class="mt-6 grid gap-4 sm:grid-cols-2">
+          {others.slice(0, 2).map((c) => (
+            <a href={`/work/${c.slug}`} class="group rounded-3xl bg-surface p-6 shadow-soft ring-1 ring-line transition hover:ring-primary/40">
+              <p class="text-xs font-medium tracking-wide text-muted">{c.eyebrow}</p>
+              <h3 class="mt-2 font-display text-lg group-hover:text-primary">{c.title}</h3>
+            </a>
+          ))}
+        </div>
+      </div>
+    </section>
+  )}
+</PublicLayout>
