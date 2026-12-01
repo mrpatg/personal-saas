@@ -1,0 +1,39 @@
+---
+/** Case studies list. Content comes from src/config/case-studies.ts. */
+import PublicLayout from '../../layouts/PublicLayout.astro';
+import Button from '../../components/ui/Button.astro';
+import { caseStudies, clientLabel } from '../../config/case-studies';
+import { consultCta } from '../../lib/case-studies';
+
+const cta = consultCta();
+---
+
+<PublicLayout title="Case studies" description="Real problems I’ve solved for small businesses, and what changed for them.">
+  <section class="mx-auto max-w-5xl px-5 pt-12 pb-16 sm:px-8 sm:pt-20 sm:pb-24">
+    <h1 class="font-display text-4xl tracking-tight sm:text-5xl">Case studies</h1>
+    <p class="mt-4 max-w-2xl text-lg leading-relaxed text-pretty text-muted">Real problems I’ve solved for small businesses, and what changed for them.</p>
+
+    <div class="mt-10 grid gap-4 lg:grid-cols-2 lg:gap-6">
+      {caseStudies.map((c) => (
+        <a href={`/work/${c.slug}`} class="group flex flex-col rounded-3xl bg-surface p-7 shadow-soft ring-1 ring-line transition hover:ring-primary/40 sm:p-8" data-case-study>
+          <p class="text-xs font-medium tracking-wide text-muted">{clientLabel(c)}</p>
+          <h2 class="mt-2 font-display text-xl group-hover:text-primary sm:text-2xl">{c.title}</h2>
+          <p class="mt-3 leading-relaxed text-pretty text-muted">{c.summary}</p>
+          {c.results.length > 0 && (
+            <div class="mt-6 flex items-baseline gap-3 rounded-2xl bg-primary-soft px-5 py-4 sm:mt-auto">
+              <span class="font-display text-2xl text-primary">{c.results.at(-1)!.value}</span>
+              <span class="text-sm leading-snug text-ink/80">{c.results.at(-1)!.label}</span>
+            </div>
+          )}
+          <span class="mt-5 text-sm font-medium text-primary">Read the case study →</span>
+        </a>
+      ))}
+    </div>
+
+    <div class="mt-14 rounded-3xl bg-primary-soft p-7 text-center sm:p-10">
+      <h2 class="font-display text-2xl sm:text-3xl">Have a problem like these?</h2>
+      <p class="mx-auto mt-3 max-w-xl text-pretty text-muted">Book a consultation and we’ll talk it through in plain English.</p>
+      <Button href={cta.href} size="lg" class="mt-6 w-full sm:w-auto" data-consult-cta>{cta.label}</Button>
+    </div>
+  </section>
+</PublicLayout>

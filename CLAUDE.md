@@ -8,7 +8,7 @@ A reusable client-portal SaaS: clients log in to see their projects, task
 lists with statuses, and invoices, and pay invoices online. The owner is the
 admin and creates client accounts. This codebase is the template for several
 future SaaS sites, so **nothing business-specific is hardcoded** outside
-`src/config/site.ts`.
+`src/config/` (`site.ts`, plus `case-studies.ts`).
 
 ## Stack
 
@@ -23,6 +23,7 @@ future SaaS sites, so **nothing business-specific is hardcoded** outside
 ```
 src/
   config/site.ts      # ALL branding: owner, monogram, name, copy, contact email, colors, nav, home page sections
+  config/case-studies.ts # case study landing pages (/work/<slug>) and where "Schedule a consultation" goes
   layouts/            # BaseLayout (html shell + theme), PublicLayout (marketing), AppLayout (signed-in: sidebar + mobile tab bar)
   components/         # Logo, and ui/ primitives: Button, Card, StatusBadge
   pages/              # Routes. .astro = pages, .ts = API endpoints (e.g. health.ts)
@@ -209,6 +210,15 @@ drizzle.config.ts     # drizzle-kit config
   `contact.message` (and `contact.email_failed` if sending failed, which the
   Status page counts), ignores bots that fill the hidden `website` field and
   allows 5 messages per IP an hour.
+- **Case studies** (`src/config/case-studies.ts`, `src/pages/work/`). Each
+  entry in `caseStudies` becomes a landing page at `/work/<slug>` (problem,
+  what I found, what I did, result, "sound familiar?", then a call to book a
+  consultation), is listed at `/work` and added to the sitemap automatically.
+  A home page work item links to one with `caseStudy: '<slug>'`. The button
+  goes to `CONSULT_CTA` (`/services#consult`); `consultCta()` in
+  `src/lib/case-studies.ts` falls back to `/#contact` while that page doesn't
+  exist. Only name a client (`client.name`) with their permission, and only
+  state numbers they'd agree with.
 - **Search engines.** `site.seo` holds the home page title, the town and
   areas served (used in the home page's JSON-LD) and the public pages listed
   in `/sitemap.xml`. `/robots.txt` blocks the private areas
