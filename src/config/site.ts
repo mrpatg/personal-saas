@@ -123,6 +123,54 @@ export interface SiteConfig {
     /** The contact form at the bottom of the page (#contact). Messages are emailed to `email.adminNotify`. */
     contact: { heading: string; intro: string; area: string; button: string; thanks: string };
   };
+  /**
+   * Fixed-price offers anyone can buy on /services with Stripe Checkout, no
+   * account needed. Each is shown at /services#<slug>; a form posting to
+   * /buy/<slug> starts checkout. Empty list hides the page's offers.
+   */
+  offers: Offer[];
+  /** Copy for the /services page. */
+  offersPage: { heading: string; intro: string; footnote: string };
+  /**
+   * Where buyers schedule their time after paying (e.g. a Cal.com or Calendly
+   * link). Leave `url` empty and buyers are told you'll email them to schedule.
+   */
+  booking: { url: string; label: string };
+  /** Privacy policy (/privacy) and terms of service (/terms), linked in the footer. */
+  legal: {
+    /** Date shown as "Last updated", YYYY-MM-DD. */
+    updated: string;
+    privacy: { intro: string; sections: LegalSection[] };
+    terms: { intro: string; sections: LegalSection[] };
+  };
+  /**
+   * Visitor counts. Paste the token from Cloudflare → Web Analytics → your
+   * site → "JS snippet" (the `token` value). Cookie-free, so no cookie banner
+   * is needed. Empty turns it off. Only public pages are counted.
+   */
+  analytics: { cloudflareToken: string };
+}
+
+export interface Offer {
+  /** Short id used in links: /services#consult, /buy/consult. Don't change it once live. */
+  slug: string;
+  title: string;
+  /** Price in cents, e.g. 15000 for $150.00. */
+  priceCents: number;
+  /** Shown under the price, e.g. "1 hour, video or phone". */
+  unit: string;
+  summary: string;
+  /** What's included, one short line each. */
+  includes: string[];
+  /** After paying, show the booking link (site.booking). */
+  needsBooking: boolean;
+  /** Button text, e.g. "Book a consultation". */
+  button: string;
+}
+
+export interface LegalSection {
+  heading: string;
+  paragraphs: string[];
 }
 
 const contactEmail = 'patrick@patrickgodbey.com';
@@ -172,7 +220,7 @@ export const site: SiteConfig = {
     },
   },
   nav: [
-    { label: 'How I help', href: '/#services' },
+    { label: 'Services & pricing', href: '/services' },
     { label: 'Work', href: '/#work' },
     { label: 'About', href: '/#about' },
     { label: 'Contact', href: '/#contact' },
@@ -184,7 +232,7 @@ export const site: SiteConfig = {
     region: 'WV',
     country: 'US',
     areaServed: ['Beckley, WV', 'Mount Hope, WV', 'Oak Hill, WV', 'Fayetteville, WV', 'Southern West Virginia'],
-    pages: ['/'],
+    pages: ['/', '/services', '/privacy', '/terms'],
   },
   portalHeadline: 'Your project, clearly in view.',
   home: {
@@ -250,5 +298,140 @@ export const site: SiteConfig = {
       button: 'Send message',
       thanks: 'Thanks, your message is on its way. I’ll get back to you soon.',
     },
+  },
+  offers: [
+    {
+      slug: 'consult',
+      title: 'Consultation call',
+      priceCents: 15000,
+      unit: '1 hour, by video or phone',
+      summary: 'Talk through a technical question, a quote you’ve been sent, or an idea you want to build. You leave knowing your options.',
+      includes: ['One hour, one-to-one', 'A short written summary and next steps afterwards', 'Plain English, no jargon'],
+      needsBooking: true,
+      button: 'Book a consultation',
+    },
+    {
+      slug: 'health-check',
+      title: 'Website health check',
+      priceCents: 35000,
+      unit: 'Written report within 5 business days',
+      summary: 'A careful look at your website’s speed, plugins, security and search basics, with a prioritized list of what to fix.',
+      includes: ['Page speed and Core Web Vitals review', 'Plugin, theme and update audit', 'Security and backup basics', 'A 30-minute call to walk through the report'],
+      needsBooking: true,
+      button: 'Order a health check',
+    },
+    {
+      slug: 'scope',
+      title: 'Project scope & estimate',
+      priceCents: 75000,
+      unit: 'Written plan within 2 weeks',
+      summary: 'Turn an idea for software or an app into a clear plan: what a first version needs, roughly what it costs, and what can wait.',
+      includes: ['Kick-off call to understand the goal', 'Feature list for a first version', 'Cost and time ranges you can take to any developer', 'Options to build, buy or wait'],
+      needsBooking: true,
+      button: 'Start a project scope',
+    },
+  ],
+  offersPage: {
+    heading: 'Services & pricing',
+    intro: 'Clear, fixed prices for the most common ways I help. Pay securely online, then pick a time that suits you. Bigger or ongoing work is quoted after a conversation.',
+    footnote: 'Not sure which fits? Send me a message and I’ll point you the right way, free.',
+  },
+  booking: {
+    // Paste your Cal.com or Calendly link here, e.g. 'https://cal.com/patrickgodbey/consult'.
+    url: '',
+    label: 'Pick a time',
+  },
+  legal: {
+    updated: '2026-12-01',
+    privacy: {
+      intro: `This explains what information Patrick Godbey collects through this website and client portal, why, and what you can ask me to do with it. In short: I collect only what I need to work with you and get paid, I don’t sell it, and I don’t use advertising trackers.`,
+      sections: [
+        {
+          heading: 'What I collect',
+          paragraphs: [
+            'Contact form: your name, email address and message.',
+            'Purchases: your name, email address and what you bought. Card details are entered on Stripe’s secure payment page and never reach this site.',
+            'Client portal: your name, company, email address, an optional photo, and the projects, comments and invoices we share. For security, sign-ins and account changes are logged with the date and IP address.',
+            'Site visits: anonymous visit counts (pages viewed, country, device type) without cookies or personal identifiers.',
+          ],
+        },
+        {
+          heading: 'How I use it',
+          paragraphs: [
+            'To reply to you, deliver the work you asked for, send invoices and receipts, and keep the portal secure. I don’t send marketing email unless you ask for it, and I never sell or rent your information.',
+          ],
+        },
+        {
+          heading: 'Services that help run this site',
+          paragraphs: [
+            'Cloudflare hosts the site and its database. Stripe processes payments. Resend delivers email. Each only receives what it needs to do that job and is bound by its own privacy and security commitments.',
+          ],
+        },
+        {
+          heading: 'Cookies',
+          paragraphs: [
+            'The site uses a sign-in cookie for the client portal and a cookie that remembers your light or dark theme choice. There are no advertising or tracking cookies.',
+          ],
+        },
+        {
+          heading: 'How long I keep it',
+          paragraphs: [
+            'Contact messages are kept while they’re useful for our conversation. Invoices and payment records are kept as long as tax law requires (usually seven years). You can ask me to delete anything else at any time.',
+          ],
+        },
+        {
+          heading: 'Your choices',
+          paragraphs: [
+            `You can ask to see, correct or delete your information by emailing ${contactEmail}. I’ll reply within 30 days.`,
+          ],
+        },
+      ],
+    },
+    terms: {
+      intro: 'These terms cover buying a fixed-price service on this website and using the client portal. Larger projects may also have their own written agreement, which takes priority where the two differ.',
+      sections: [
+        {
+          heading: 'Services and payment',
+          paragraphs: [
+            'Prices are in US dollars and listed on the Services & pricing page. Fixed-price services are paid in full upfront through Stripe. Other work is billed by invoice, payable within the terms shown on the invoice.',
+          ],
+        },
+        {
+          heading: 'Scheduling',
+          paragraphs: [
+            'After paying for a call or review, you’ll pick a time using the booking link or I’ll email you within one business day to schedule. Please give at least 24 hours’ notice to reschedule.',
+          ],
+        },
+        {
+          heading: 'Refunds',
+          paragraphs: [
+            'If you change your mind before we’ve met or before work has started, you get a full refund. Missed appointments without 24 hours’ notice aren’t refunded, but can be rescheduled once. If you’re unhappy with a finished service, tell me within 14 days and we’ll make it right or agree a partial refund. Refunds go back to the original payment method.',
+          ],
+        },
+        {
+          heading: 'Advice and responsibility',
+          paragraphs: [
+            'I give my honest professional opinion based on the information available. Decisions about your business remain yours. To the extent the law allows, my total liability for any service is limited to the amount you paid for it.',
+          ],
+        },
+        {
+          heading: 'Client portal',
+          paragraphs: [
+            'Portal accounts are created by me for clients. Keep your password private and tell me if you think someone else has used your account. I may suspend access that’s misused.',
+          ],
+        },
+        {
+          heading: 'Governing law',
+          paragraphs: ['These terms are governed by the laws of the State of West Virginia.'],
+        },
+        {
+          heading: 'Contact',
+          paragraphs: [`Questions about these terms? Email ${contactEmail}.`],
+        },
+      ],
+    },
+  },
+  analytics: {
+    cloudflareToken: '',
   },
 };

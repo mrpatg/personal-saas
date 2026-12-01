@@ -12,6 +12,7 @@ import { applyCheckoutSession, verifyStripeSignature, type CheckoutSession } fro
 import { inBackground } from '../../../lib/email';
 import { notifyPaymentReceived } from '../../../lib/notify';
 import { logActivity } from '../../../lib/activity';
+import { applyOfferSession, notifyPurchase } from '../../../lib/offers';
 
 export const POST: APIRoute = async ({ request, locals, url }) => {
   const raw = await request.text();
@@ -22,6 +23,12 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
   switch (event.type) {
     case 'checkout.session.completed':
     case 'checkout.session.async_payment_succeeded': {
+      // Invoice payments carry metadata.invoice_id; Services page purchases carry metadata.offer.
+      if (event.data.object.metadata?.offer) {
+        const bought = await applyOfferSession(event.data.object);
+        if (bought?.newlyPaid) await inBackground(locals, notifyPurchase(bought.purchase, url.origin));
+        break;
+      }
       const result = await applyCheckoutSession(event.data.object);
       if (result?.newlyPaid) await inBackground(locals, notifyPaymentReceived(result.invoice, url.origin));
       break;

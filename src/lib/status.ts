@@ -174,6 +174,15 @@ export async function runChecks(origin: string): Promise<Check[]> {
       return { state: 'ok', detail: `Enabled, pointing at this site, with the right events.${last ? ` Last payment recorded ${formatWhen(last.createdAt)}.` : ''}` };
     }),
 
+    safely('offers', 'Services page checkout', async () => {
+      if (!site.offers.length) return { state: 'off', detail: 'No offers in site.offers, so /services shows none.' };
+      if (!stripeEnabled()) return { state: 'warn', detail: 'Stripe isn’t set up, so Buy buttons send visitors to the contact form.', fix: 'Set STRIPE_SECRET_KEY (see the Stripe check).' };
+      const needsBooking = site.offers.some((o) => o.needsBooking);
+      if (needsBooking && !site.booking.url.trim())
+        return { state: 'warn', detail: `${site.offers.length} offers for sale. No booking link, so buyers are told you’ll email them to schedule.`, fix: 'Paste your Cal.com or Calendly link into site.booking.url.' };
+      return { state: 'ok', detail: `${site.offers.length} offers for sale${needsBooking ? ', with a booking link after payment' : ''}.` };
+    }),
+
     safely('problems', 'Problems in the last 7 days', async () => {
       const since = new Date(Date.now() - 7 * 86_400_000);
       const l = schema.activityLog;

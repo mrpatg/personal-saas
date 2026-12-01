@@ -25,6 +25,8 @@ const hidden = noindex || Astro.url.hostname.endsWith('.workers.dev');
 const canonical = new URL(Astro.url.pathname, Astro.url.origin).href;
 // Light/dark: the saved choice sets data-theme; without one the device's setting decides (src/lib/theme.ts).
 const choice = themeChoice(Astro.cookies);
+// Cloudflare Web Analytics (cookie-free) on public, indexable pages only, when a token is set.
+const analyticsToken = !hidden ? site.analytics.cloudflareToken.trim() : '';
 ---
 
 <!doctype html>
@@ -45,6 +47,9 @@ const choice = themeChoice(Astro.cookies);
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>{fullTitle}</title>
     <slot name="head" />
+    {analyticsToken && (
+      <script is:inline defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon={JSON.stringify({ token: analyticsToken })}></script>
+    )}
   </head>
   <body class="min-h-dvh bg-canvas print:bg-white font-sans text-ink antialiased selection:bg-primary/25">
     <slot />

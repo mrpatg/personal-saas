@@ -10,6 +10,7 @@ interface Props {
   title?: string;
   fullTitle?: string;
   description?: string;
+  noindex?: boolean;
 }
 const props = Astro.props;
 const year = new Date().getFullYear();
@@ -38,7 +39,14 @@ const year = new Date().getFullYear();
 
     <footer class="border-t border-line">
       <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-5 py-8 text-sm text-muted sm:flex-row sm:px-8">
-        <p>© {year} {site.owner} · {site.home.contact.area}</p>
+        <div class="text-center sm:text-left">
+          <p>© {year} {site.owner} · {site.home.contact.area}</p>
+          <p class="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 sm:justify-start">
+            {site.offers.length > 0 && <a href="/services" class="transition hover:text-primary">Services & pricing</a>}
+            <a href="/privacy" class="transition hover:text-primary">Privacy</a>
+            <a href="/terms" class="transition hover:text-primary">Terms</a>
+          </p>
+        </div>
         <div class="flex items-center gap-4">
           <a href={`mailto:${site.contactEmail}`} class="transition hover:text-primary">{site.contactEmail}</a>
           <ThemeSwitch />

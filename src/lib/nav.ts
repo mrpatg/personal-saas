@@ -7,6 +7,7 @@ const icons = {
   invoices: 'M7 3h10a2 2 0 0 1 2 2v16l-3-2-2 2-2-2-2 2-2-2-3 2V5a2 2 0 0 1 2-2zm2 6h6m-6 4h6',
   activity: 'M12 7v5l3 2m6-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0',
   calendar: 'M8 3v3m8-3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm3 8h2m4 0h2m-8 4h2',
+  leads: 'M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm-1 9h5l2 3h4l2-3h5',
   projects: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
 };
 
@@ -20,6 +21,7 @@ export const clientNav: AppNavItem[] = [
 /** Admin area navigation. */
 export const adminNav: AppNavItem[] = [
   { label: 'Overview', href: '/admin', icon: icons.home },
+  { label: 'Leads', href: '/admin/leads', icon: icons.leads },
   { label: 'Calendar', href: '/admin/calendar', icon: icons.calendar },
   { label: 'Clients', href: '/admin/clients', icon: icons.clients },
   { label: 'Projects', href: '/admin/projects', icon: icons.projects },

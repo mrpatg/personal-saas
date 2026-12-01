@@ -394,3 +394,63 @@ export const clientNote = sqliteTable(
   },
   (t) => [index('client_note_client_id_idx').on(t.clientId, t.createdAt)],
 );
+
+/**
+ * Messages from the public contact form, kept so no lead depends on an email
+ * arriving. The admin reads and marks them handled at /admin/leads.
+ */
+export const lead = sqliteTable(
+  'lead',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    email: text('email').notNull(),
+    message: text('message').notNull(),
+    /** Set when the admin marks it handled; null means new. */
+    handledAt: integer('handled_at', { mode: 'timestamp_ms' }),
+    ip: text('ip'),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [index('lead_created_at_idx').on(t.createdAt)],
+);
+
+/**
+ * A paid offer from the public Services page (site.offers), bought through
+ * Stripe Checkout by someone who doesn't need an account. One row per paid
+ * Checkout session, so webhook retries and the thank-you page can't record
+ * it twice.
+ */
+export const purchase = sqliteTable(
+  'purchase',
+  {
+    id: text('id').primaryKey(),
+    stripeCheckoutSessionId: text('stripe_checkout_session_id').notNull().unique(),
+    stripePaymentIntentId: text('stripe_payment_intent_id'),
+    /** site.offers slug, plus the title and price at the time, so renames don't rewrite history. */
+    offerSlug: text('offer_slug').notNull(),
+    offerTitle: text('offer_title').notNull(),
+    amountCents: integer('amount_cents').notNull(),
+    currency: text('currency').notNull(),
+    customerName: text('customer_name'),
+    customerEmail: text('customer_email'),
+    /** Set when the admin marks it handled (e.g. the call is booked). */
+    handledAt: integer('handled_at', { mode: 'timestamp_ms' }),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [index('purchase_created_at_idx').on(t.createdAt)],
+);
+
+/** One row per attempt at a rate-limited action (sign-in, checkout), by key. Old rows are pruned. */
+export const rateLimit = sqliteTable(
+  'rate_limit',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    key: text('key').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => [index('rate_limit_key_idx').on(t.key, t.createdAt)],
+);

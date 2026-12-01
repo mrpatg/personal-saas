@@ -1,7 +1,8 @@
 /**
  * The public contact form on the home page. Messages are emailed to
- * `site.email.adminNotify` (reply-to set to the visitor) and recorded in the
- * activity log, so nothing is lost if email isn't set up.
+ * `site.email.adminNotify` (reply-to set to the visitor), saved in the `lead`
+ * table (the admin's Leads page) and recorded in the activity log, so nothing
+ * is lost if an email goes astray.
  */
 import { and, eq, gte, count } from 'drizzle-orm';
 import { getDb, schema } from '../db';
@@ -42,11 +43,19 @@ export async function handleContactForm(form: FormData, request: Request): Promi
     return { ok: false, error: `You’ve sent several messages already. Please email ${site.contactEmail} directly.`, values };
   }
 
+  // Save the lead first, so it's kept even if the email fails.
+  try {
+    await getDb().insert(schema.lead).values({ id: crypto.randomUUID(), name: values.name, email: values.email, message: values.message, ip }).run();
+  } catch (err) {
+    console.error('Could not save lead', err);
+  }
+
   const { html, text } = renderEmail({
     preview: `${values.name}: ${values.message.slice(0, 80)}`,
     heading: `New message from ${values.name}`,
     paragraphs: [`${values.name} (${values.email}) sent a message from the contact form on your website. Reply to this email to answer them.`],
     quote: { author: values.name, body: values.message },
+    button: { label: 'Open leads', url: `${new URL(request.url).origin}/admin/leads` },
   });
   const sent = await sendEmail({
     to: site.email.adminNotify,
