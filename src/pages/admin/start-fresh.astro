@@ -44,9 +44,10 @@ const rows: [string, number][] = [
   ['Invoices', p.invoices],
   ['Milestones', p.milestones],
   ['Private notes', p.notes],
+  ['Leads (messages and purchases)', p.leads],
   ['Activity log entries', p.activity],
 ];
-const empty = p.clients + p.projects + p.invoices === 0;
+const empty = p.clients + p.projects + p.invoices + p.leads === 0;
 const first = `${site.billing.invoicePrefix}${site.billing.firstInvoiceNumber}`;
 ---
 

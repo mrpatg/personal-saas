@@ -117,6 +117,8 @@ test('the contact form checks its fields and records the message', async ({ page
   const rows = sql<{ summary: string }>("SELECT summary FROM activity_log WHERE action = 'contact.message'");
   expect(rows).toHaveLength(1);
   expect(rows[0].summary).toContain('ordering system');
+  // The full message is kept as a lead too, in case the email goes astray.
+  expect(sql<{ email: string }>('select email from lead')).toEqual([{ email: 'pat@prospect.test' }]);
 
   // A bot that fills the hidden field is thanked but not recorded.
   await page.goto('/');
@@ -130,6 +132,48 @@ test('the contact form checks its fields and records the message', async ({ page
   await form.locator('button[type=submit]').click();
   await expect(page.locator('[data-contact-sent]')).toBeVisible();
   expect(sql("SELECT id FROM activity_log WHERE action = 'contact.message'")).toHaveLength(1);
+  expect(sql('select id from lead')).toHaveLength(1);
+});
+
+test('the Services page lists offers to buy and fits a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/services');
+  await expect(page.locator('h1')).not.toBeEmpty();
+  const offers = page.locator('[data-offer]');
+  expect(await offers.count()).toBeGreaterThan(0);
+  await expect(offers.first()).toContainText('$');
+  await expectNoSidewaysScroll(page);
+  // Each offer has an anchor that landing pages can link to.
+  const slug = await offers.first().getAttribute('data-offer');
+  await expect(page.locator(`#${slug} form[action="/buy/${slug}"]`)).toHaveCount(1);
+  // Without Stripe set up (as in tests), Buy goes to the contact form instead.
+  await offers.first().locator('button[type=submit]').click();
+  await expect(page).toHaveURL(/\/#contact$/);
+  expect((await page.request.post('/buy/no-such-offer', { maxRedirects: 0 })).status()).toBe(404);
+  // A cancelled checkout says nothing was charged.
+  await page.goto(`/services?cancelled=${slug}`);
+  await expect(page.locator('main [role=status]')).toContainText('Nothing was charged');
+});
+
+test('privacy and terms pages are linked from every public page', async ({ page, request }) => {
+  await page.goto('/');
+  await page.locator('footer a[href="/privacy"]').click();
+  await expect(page.locator('h1')).toHaveText('Privacy policy');
+  await page.locator('footer a[href="/terms"]').click();
+  await expect(page.locator('h1')).toHaveText('Terms of service');
+  await expect(page.locator('#refunds')).toBeVisible();
+  const sitemap = await (await request.get('/sitemap.xml')).text();
+  for (const p of ['/services', '/privacy', '/terms']) expect(sitemap).toContain(`${p}</loc>`);
+});
+
+test('pages send security headers', async ({ request }) => {
+  for (const path of ['/', '/login']) {
+    const h = (await request.get(path)).headers();
+    expect(h['x-frame-options'], path).toBe('DENY');
+    expect(h['x-content-type-options'], path).toBe('nosniff');
+    expect(h['content-security-policy'], path).toContain("frame-ancestors 'none'");
+    expect(h['referrer-policy'], path).toBe('strict-origin-when-cross-origin');
+  }
 });
 
 test('a fresh site sends visitors to first-time setup', async ({ page }) => {
@@ -166,6 +210,19 @@ test('a wrong password is rejected and logged', async ({ page }) => {
   await signIn(page, { email: ADMIN.email, password: 'wrong-password-1' });
   await expect(alert(page)).toBeVisible();
   await expect(page).toHaveURL(/\/login/);
+});
+
+test('repeated failed sign-ins for one email are locked out for a while', async ({ page }) => {
+  const who = { email: 'guesser-target@test.local', password: 'not-the-password' };
+  for (let i = 0; i < 8; i++) {
+    await signIn(page, who);
+    await expect(alert(page)).not.toContainText('Too many');
+  }
+  await signIn(page, who);
+  await expect(alert(page)).toContainText('Too many sign-in attempts');
+  // Other accounts are unaffected.
+  await signIn(page, { email: ADMIN.email, password: 'wrong-password-2' });
+  await expect(alert(page)).not.toContainText('Too many');
 });
 
 /* ---------- Clients ---------- */
@@ -490,6 +547,37 @@ test('Stripe webhook rejects bad signatures and marks the invoice paid once', as
   expect(paidLogs).toBe(1);
 });
 
+test('a Services page purchase is recorded once and shows up in Leads', async ({ request }) => {
+  const body = JSON.stringify({
+    id: 'evt_offer',
+    type: 'checkout.session.completed',
+    data: { object: { id: 'cs_test_offer', status: 'complete', payment_status: 'paid', amount_total: 15000, currency: 'usd', payment_intent: 'pi_offer', metadata: { offer: 'consult' }, customer_details: { name: 'Bea Buyer', email: 'bea@buyer.test' } } },
+  });
+  const post = () => request.post('/api/stripe/webhook', { data: body, headers: { 'content-type': 'application/json', 'stripe-signature': stripeSignature(body) } });
+  expect((await post()).status()).toBe(200);
+  expect((await post()).status()).toBe(200); // retries are harmless
+  expect(sql('select customer_email, amount_cents, offer_slug from purchase')).toEqual([{ customer_email: 'bea@buyer.test', amount_cents: 15000, offer_slug: 'consult' }]);
+  expect(sql("select id from activity_log where action='purchase.paid'")).toHaveLength(1);
+
+  // The admin home points at new leads; the Leads page lists the purchase and the contact message.
+  await admin.goto('/admin');
+  await expect(admin.locator('[data-new-leads]')).toContainText('2 new leads');
+  await admin.goto('/admin/leads');
+  const bought = admin.locator('[data-purchase="consult"]');
+  await expect(bought).toContainText('Bea Buyer');
+  await expect(bought).toContainText('$150.00');
+  await expect(admin.locator('[data-lead]')).toContainText('ordering system');
+  await bought.locator('button:has-text("Mark handled")').click();
+  await expect(admin.locator('[data-purchase="consult"] button:has-text("Mark as new")')).toBeVisible();
+  expect(sql<{ n: number }>('select count(*) n from purchase where handled_at is not null')[0].n).toBe(1);
+  await admin.goto('/admin');
+  await expect(admin.locator('[data-new-leads]')).toContainText('1 new lead');
+
+  // The thank-you page without a real Stripe session still says something sensible.
+  await admin.goto('/thanks');
+  await expect(admin.locator('h1')).toContainText('Thank you');
+});
+
 test('voiding an invoice releases its work for a new invoice', async () => {
   // Undo the payment, then void.
   await admin.goto(`/admin/invoices/${ids.invoice}`);
@@ -555,7 +643,7 @@ test('main screens fit a 375px phone without sideways scrolling', async () => {
     await expectNoSidewaysScroll(client);
   }
   await admin.setViewportSize({ width: 375, height: 812 });
-  for (const path of ['/admin', '/admin/calendar', `/admin/clients?notes=${ids.client}`, '/admin/clients', '/admin/projects', `/admin/projects/${ids.project}`, `/admin/tasks/${ids.task}`, '/admin/invoices', `/admin/invoices/${ids.invoice}`, '/admin/activity', '/admin/status']) {
+  for (const path of ['/admin', '/admin/calendar', `/admin/clients?notes=${ids.client}`, '/admin/clients', '/admin/projects', `/admin/projects/${ids.project}`, `/admin/tasks/${ids.task}`, '/admin/invoices', `/admin/invoices/${ids.invoice}`, '/admin/activity', '/admin/status', '/admin/leads']) {
     await admin.goto(path);
     await expectNoSidewaysScroll(admin);
   }
@@ -575,7 +663,7 @@ test('Start fresh clears all test data but keeps the admin', async () => {
   await admin.fill('input[name=confirm]', 'start fresh');
   await admin.click('button:has-text("Delete test data")');
   await expect(admin.locator('main [role=status]')).toContainText('All test data is gone');
-  for (const table of ['invoice', 'invoice_line', 'work_entry', 'project', 'task', 'task_comment', 'milestone', 'client_note']) {
+  for (const table of ['invoice', 'invoice_line', 'work_entry', 'project', 'task', 'task_comment', 'milestone', 'client_note', 'lead', 'purchase']) {
     expect(sql(`select count(*) as n from ${table}`)[0], table).toEqual({ n: 0 });
   }
   expect(sql<{ role: string }>('select role from user').map((u) => u.role)).toEqual(['admin']);

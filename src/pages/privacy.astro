@@ -1,0 +1,7 @@
+---
+/** Privacy policy. The words live in site.legal.privacy. */
+import LegalPage from '../components/LegalPage.astro';
+import { site } from '../config/site';
+---
+
+<LegalPage title="Privacy policy" intro={site.legal.privacy.intro} sections={site.legal.privacy.sections} />

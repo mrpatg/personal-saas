@@ -1,6 +1,7 @@
 /**
  * "Start fresh": removes every client and everything that belongs to them
- * (projects, tasks, comments, time, invoices, milestones, notes, photos) plus
+ * (projects, tasks, comments, time, invoices, milestones, notes, photos), the
+ * leads (contact messages and Services page purchases), plus
  * the activity log, so a site that was tried out with test data can go live
  * with the first invoice numbered `site.billing.firstInvoiceNumber`.
  * Admin accounts, their sign-ins and their photos are kept.
@@ -21,13 +22,15 @@ export interface ResetPreview {
   livePayments: number;
   milestones: number;
   notes: number;
+  /** Contact form messages and Services page purchases. */
+  leads: number;
   activity: number;
 }
 
 export async function resetPreview(): Promise<ResetPreview> {
   const db = getDb();
   const n = (q: Promise<{ n: number } | undefined>) => q.then((r) => r?.n ?? 0);
-  const [clients, projects, tasks, invoices, livePayments, milestones, notes, activity] = await Promise.all([
+  const [clients, projects, tasks, invoices, livePayments, milestones, notes, messages, purchases, activity] = await Promise.all([
     n(db.select({ n: count() }).from(schema.user).where(ne(schema.user.role, ROLES.admin)).get()),
     n(db.select({ n: count() }).from(schema.project).get()),
     n(db.select({ n: count() }).from(schema.task).get()),
@@ -41,9 +44,11 @@ export async function resetPreview(): Promise<ResetPreview> {
     ),
     n(db.select({ n: count() }).from(schema.milestone).get()),
     n(db.select({ n: count() }).from(schema.clientNote).get()),
+    n(db.select({ n: count() }).from(schema.lead).get()),
+    n(db.select({ n: count() }).from(schema.purchase).get()),
     n(db.select({ n: count() }).from(schema.activityLog).get()),
   ]);
-  return { clients, projects, tasks, invoices, livePayments, milestones, notes, activity };
+  return { clients, projects, tasks, invoices, livePayments, milestones, notes, leads: messages + purchases, activity };
 }
 
 /** Deletes all client data in one batch (all or nothing). */
@@ -61,6 +66,9 @@ export async function startFresh(): Promise<void> {
     db.delete(schema.task),
     db.delete(schema.project),
     db.delete(schema.clientNote),
+    db.delete(schema.lead),
+    db.delete(schema.purchase),
+    db.delete(schema.rateLimit),
     db.delete(schema.media).where(or(ne(schema.media.ownerType, 'user'), notInArray(schema.media.ownerId, keep))),
     db.delete(schema.session).where(notInArray(schema.session.userId, keep)),
     db.delete(schema.account).where(notInArray(schema.account.userId, keep)),

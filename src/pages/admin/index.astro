@@ -10,6 +10,7 @@ import { getDb, schema } from '../../db';
 import { formatMoney } from '../../lib/work';
 import { outstanding } from '../../lib/invoices';
 import { recentActivity } from '../../lib/activity';
+import { newLeadCounts } from '../../lib/offers';
 import ActivityList from '../../components/ActivityList.astro';
 import { calendarKinds, upcomingItems } from '../../lib/milestones';
 import { formatDate } from '../../lib/projects';
@@ -27,6 +28,8 @@ const [clients, disabled, activeProjects] = await Promise.all([
 const owed = await outstanding();
 const { rows: latest } = await recentActivity({ limit: 6 });
 const upcoming = await upcomingItems(30, 6);
+const leads = await newLeadCounts();
+const newLeads = leads.messages + leads.purchases;
 ---
 
 <AppLayout title="Admin" nav={adminNav} active="/admin" user={{ name: user.name, company: 'Admin' }} signOut>
@@ -56,7 +59,8 @@ const upcoming = await upcomingItems(30, 6);
   </div>
 
   <div class="mt-8 flex flex-wrap gap-3">
-    <Button href="/admin/projects">Manage projects</Button>
+    {newLeads > 0 && <Button href="/admin/leads" data-new-leads>{newLeads} new {newLeads === 1 ? 'lead' : 'leads'}</Button>}
+    <Button href="/admin/projects" variant={newLeads > 0 ? 'secondary' : 'primary'}>Manage projects</Button>
     <Button href="/admin/calendar" variant="secondary">Calendar</Button>
     <Button href="/admin/invoices" variant="secondary">Invoices</Button>
     <Button href="/admin/clients" variant="secondary">Manage clients</Button>

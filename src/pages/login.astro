@@ -12,6 +12,7 @@ import { logActivity } from '../lib/activity';
 import { eq } from 'drizzle-orm';
 import { authErrorMessage, field, redirectWithCookies, safeRedirect } from '../lib/auth-helpers';
 import { getDb, schema } from '../db';
+import { LIMITS, clearAttempts, clientIp, isLimited, recordAttempt } from '../lib/rate-limit';
 
 const nextParam = Astro.url.searchParams.get('next');
 
@@ -32,12 +33,21 @@ if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
   email = field(form, 'email');
   const password = form.get('password');
-  try {
+  // Slow down password guessing: too many failures from one IP, or for one email, wait a while.
+  const ip = clientIp(Astro.request);
+  const ipKey = ip ? `login:ip:${ip}` : null;
+  const emailKey = `login:email:${email.trim().toLowerCase()}`;
+  const limited = (ipKey && (await isLimited(ipKey, LIMITS.loginPerIp))) || (await isLimited(emailKey, LIMITS.loginPerEmail));
+  if (limited) {
+    error = `Too many sign-in attempts. Please wait ${LIMITS.loginPerEmail.windowMinutes} minutes and try again, or reset your password.`;
+    Astro.response.status = 429;
+  } else try {
     const { headers, response } = await getAuth().api.signInEmail({
       body: { email, password: typeof password === 'string' ? password : '', rememberMe: true },
       headers: Astro.request.headers,
       returnHeaders: true,
     });
+    await clearAttempts(emailKey);
     const u = response.user as typeof response.user & { role?: string | null };
     await logActivity(
       { id: u.id, name: u.name, role: u.role },
@@ -46,6 +56,7 @@ if (Astro.request.method === 'POST') {
     );
     return redirectWithCookies(safeRedirect(nextParam, homeFor(response.user)), headers);
   } catch (err) {
+    await Promise.all([recordAttempt(emailKey), ipKey ? recordAttempt(ipKey) : null]);
     // Failed attempts on a real account are worth knowing about.
     const known = email ? await getDb().select().from(schema.user).where(eq(schema.user.email, email.toLowerCase())).get() : undefined;
     if (known)

@@ -1,0 +1,67 @@
+---
+/**
+ * Where Stripe sends buyers after paying for an offer. Checks the Checkout
+ * session (so the purchase is recorded even if the webhook is late) and shows
+ * the booking link.
+ */
+import PublicLayout from '../layouts/PublicLayout.astro';
+import Button from '../components/ui/Button.astro';
+import { site } from '../config/site';
+import { getCheckoutSession, stripeEnabled } from '../lib/stripe';
+import { applyOfferSession, bookingUrl, findOffer, notifyPurchase, type Purchase } from '../lib/offers';
+import { inBackground } from '../lib/email';
+import { formatMoney } from '../lib/work';
+
+const sessionId = Astro.url.searchParams.get('session_id');
+let purchase: Purchase | null = null;
+let processing = false;
+if (sessionId && stripeEnabled()) {
+  try {
+    const session = await getCheckoutSession(sessionId);
+    if (session.metadata?.offer) {
+      const result = await applyOfferSession(session);
+      if (result) {
+        purchase = result.purchase;
+        if (result.newlyPaid) await inBackground(Astro.locals, notifyPurchase(result.purchase, Astro.url.origin));
+      } else if (session.status === 'complete') processing = true;
+    }
+  } catch (err) {
+    console.error('Could not load checkout session', err);
+  }
+}
+const offer = findOffer(purchase?.offerSlug);
+const booking = offer?.needsBooking ? bookingUrl() : null;
+---
+
+<PublicLayout title="Thank you" noindex>
+  <section class="mx-auto max-w-xl px-5 py-16 text-center sm:px-8 sm:py-24">
+    <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-primary-soft text-primary" aria-hidden="true">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" class="h-7 w-7"><path d="m5 10.5 3.2 3L15 6.5" /></svg>
+    </span>
+    {purchase ? (
+      <div data-purchase-done>
+        <h1 class="mt-6 font-display text-3xl sm:text-4xl">Thank you{purchase.customerName ? `, ${purchase.customerName.split(' ')[0]}` : ''}!</h1>
+        <p class="mt-4 text-lg leading-relaxed text-muted">Your payment of {formatMoney(purchase.amountCents)} for {purchase.offerTitle} went through. A receipt is on its way to {purchase.customerEmail ?? 'your inbox'}.</p>
+        {booking ? (
+          <>
+            <p class="mt-6 leading-relaxed">Next, pick a time that suits you.</p>
+            <Button href={booking} size="lg" class="mt-5 w-full sm:w-auto">{site.booking.label}</Button>
+          </>
+        ) : (
+          <p class="mt-6 leading-relaxed">I’ll email you within one business day to set up a time.</p>
+        )}
+      </div>
+    ) : processing ? (
+      <div>
+        <h1 class="mt-6 font-display text-3xl sm:text-4xl">Payment processing</h1>
+        <p class="mt-4 text-lg leading-relaxed text-muted">Thanks! Your payment is still clearing. You’ll get an email as soon as it does.</p>
+      </div>
+    ) : (
+      <div>
+        <h1 class="mt-6 font-display text-3xl sm:text-4xl">Thank you</h1>
+        <p class="mt-4 text-lg leading-relaxed text-muted">If you’ve just paid, a confirmation email is on its way. Questions? Email <a href={`mailto:${site.contactEmail}`} class="text-primary hover:underline">{site.contactEmail}</a>.</p>
+      </div>
+    )}
+    <p class="mt-10 text-sm"><a href="/" class="text-primary hover:underline">Back to the home page</a></p>
+  </section>
+</PublicLayout>

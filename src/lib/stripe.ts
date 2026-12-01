@@ -70,6 +70,7 @@ export interface CheckoutSession {
   currency: string | null;
   payment_intent: string | null;
   metadata: Record<string, string> | null;
+  customer_details?: { email?: string | null; name?: string | null } | null;
 }
 
 /**
@@ -117,6 +118,11 @@ export async function checkoutUrlFor(inv: Invoice, clientEmail: string, origin: 
   await getDb().update(schema.invoice).set({ stripeCheckoutSessionId: session.id }).where(eq(schema.invoice.id, inv.id)).run();
   if (!session.url) throw new Error('Stripe did not return a payment page.');
   return session.url;
+}
+
+/** Creates a Checkout Session with the given Stripe parameters. */
+export function createCheckoutSession(params: Record<string, unknown>) {
+  return stripe<CheckoutSession>('POST', '/checkout/sessions', params);
 }
 
 export function getCheckoutSession(id: string) {

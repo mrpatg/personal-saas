@@ -1,0 +1,7 @@
+---
+/** Terms of service, including the refund policy. The words live in site.legal.terms. */
+import LegalPage from '../components/LegalPage.astro';
+import { site } from '../config/site';
+---
+
+<LegalPage title="Terms of service" intro={site.legal.terms.intro} sections={site.legal.terms.sections} />

@@ -24,4 +24,4 @@ export function businessJsonLd(origin: string): string {
 }
 
 /** Private areas that search engines shouldn't crawl. */
-export const PRIVATE_PATHS = ['/admin', '/app', '/api', '/media', '/login', '/setup', '/forgot-password', '/reset-password'];
+export const PRIVATE_PATHS = ['/admin', '/app', '/api', '/media', '/login', '/setup', '/forgot-password', '/reset-password', '/buy', '/thanks'];
