@@ -8,6 +8,7 @@ const icons = {
   activity: 'M12 7v5l3 2m6-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0',
   calendar: 'M8 3v3m8-3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm3 8h2m4 0h2m-8 4h2',
   leads: 'M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm-1 9h5l2 3h4l2-3h5',
+  assistant: 'M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z',
   projects: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
 };
 
@@ -27,4 +28,6 @@ export const adminNav: AppNavItem[] = [
   { label: 'Projects', href: '/admin/projects', icon: icons.projects },
   { label: 'Invoices', href: '/admin/invoices', icon: icons.invoices },
   { label: 'Activity', href: '/admin/activity', icon: icons.activity },
+  // On phones it's reached from the Overview page instead.
+  { label: 'Assistant', href: '/admin/assistant', icon: icons.assistant, desktopOnly: true },
 ];

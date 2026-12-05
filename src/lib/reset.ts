@@ -2,7 +2,7 @@
  * "Start fresh": removes every client and everything that belongs to them
  * (projects, tasks, comments, time, invoices, milestones, notes, photos), the
  * leads (contact messages and Services page purchases), plus
- * the activity log, so a site that was tried out with test data can go live
+ * the activity log and the AI assistant's conversations, so a site that was tried out with test data can go live
  * with the first invoice numbered `site.billing.firstInvoiceNumber`.
  * Admin accounts, their sign-ins and their photos are kept.
  */
@@ -58,6 +58,10 @@ export async function startFresh(): Promise<void> {
   const keep = admins.length ? admins : [''];
   // Order matters: children before the rows their foreign keys point at.
   await db.batch([
+    // AI assistant chats and plans mention client data, so they go too.
+    db.delete(schema.aiPlan),
+    db.delete(schema.aiMessage),
+    db.delete(schema.aiConversation),
     db.delete(schema.workEntry),
     db.delete(schema.invoiceLine),
     db.delete(schema.invoice),

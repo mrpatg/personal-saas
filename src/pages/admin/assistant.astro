@@ -1,0 +1,329 @@
+---
+/**
+ * Admin: AI assistant. The admin types a request; Claude looks things up with
+ * read-only tools and proposes changes as a plan (src/lib/assistant/). Each
+ * plan shows exactly what would change, with Apply and Cancel; applied plans
+ * can be undone. Admin-only via the /admin guard in src/middleware.ts.
+ */
+import AppLayout from '../../layouts/AppLayout.astro';
+import Card from '../../components/ui/Card.astro';
+import Button from '../../components/ui/Button.astro';
+import StatusBadge from '../../components/ui/StatusBadge.astro';
+import { adminNav } from '../../lib/nav';
+import { site } from '../../config/site';
+import { field } from '../../lib/auth-helpers';
+import { formatWhen } from '../../lib/activity';
+import { textareaClass } from '../../components/ui/forms';
+import type { Tone } from '../../components/ui/tones';
+import { assistantEnabled, conversationMessages, createConversation, formatUsd, listConversations, runAssistant, spentThisMonth, stripPortalNote } from '../../lib/assistant/run';
+import { applyPlan, cancelPlan, getPlan, plansFor, undoPlan, type PlanView } from '../../lib/assistant/plans';
+
+const admin = Astro.locals.user!; // guaranteed by src/middleware.ts
+const MAX_MESSAGE = 4000;
+const here = (conversationId: string | null, params: Record<string, string> = {}, hash = '#composer') => {
+  const q = new URLSearchParams({ ...(conversationId ? { c: conversationId } : {}), ...params });
+  return `/admin/assistant${q.size ? `?${q}` : ''}${hash}`;
+};
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const intent = field(form, 'intent');
+  if (intent === 'send') {
+    const text = field(form, 'message');
+    let conversationId = field(form, 'c') || null;
+    if (!text) return Astro.redirect(here(conversationId, { error: 'Type a request first.' }), 303);
+    if (text.length > MAX_MESSAGE) return Astro.redirect(here(conversationId, { error: `Keep requests under ${MAX_MESSAGE} characters.` }), 303);
+    conversationId ??= await createConversation(admin.id, text);
+    const result = await runAssistant({ conversationId, admin, text });
+    return Astro.redirect(here(conversationId, result.ok ? {} : { error: result.error }), 303);
+  }
+  if (intent === 'apply' || intent === 'cancel' || intent === 'undo') {
+    const plan = await getPlan(field(form, 'plan'));
+    if (!plan) return Astro.redirect(here(null, { error: 'That plan no longer exists.' }), 303);
+    const act = { apply: applyPlan, cancel: cancelPlan, undo: undoPlan }[intent];
+    const outcome = await act(plan, admin, Astro.request);
+    return Astro.redirect(here(plan.conversationId, outcome.ok ? { notice: outcome.message } : { error: outcome.error }, `#plan-${plan.number}`), 303);
+  }
+  return Astro.redirect(here(null), 303);
+}
+
+const enabled = assistantEnabled();
+const conversations = await listConversations();
+const conversationId = Astro.url.searchParams.get('c');
+const current = conversations.find((c) => c.id === conversationId) ?? null;
+const notice = Astro.url.searchParams.get('notice') ?? '';
+const error = Astro.url.searchParams.get('error') ?? '';
+const spent = await spentThisMonth();
+const budget = site.assistant.monthlyBudgetUsd * 1_000_000;
+
+/* ---------- Turn stored messages and plans into one timeline ---------- */
+
+type Block = { type: string; text?: string; id?: string; name?: string; input?: unknown; tool_use_id?: string; content?: unknown; is_error?: boolean };
+type ToolCall = { name: string; input: unknown; result: string; isError: boolean };
+type Item =
+  | { kind: 'you'; at: Date; text: string }
+  | { kind: 'claude'; at: Date; texts: string[]; calls: ToolCall[]; cost: number; tokens: { input: number; output: number; cached: number }; model: string | null }
+  | { kind: 'plan'; at: Date; plan: PlanView };
+
+const items: Item[] = [];
+let conversationCost = 0;
+if (current) {
+  const [messages, plans] = await Promise.all([conversationMessages(current.id), plansFor(current.id)]);
+  const results = new Map<string, { text: string; isError: boolean }>();
+  for (const m of messages) {
+    if (m.role !== 'user') continue;
+    for (const b of JSON.parse(m.content) as Block[]) {
+      if (b.type === 'tool_result' && b.tool_use_id) results.set(b.tool_use_id, { text: typeof b.content === 'string' ? b.content : JSON.stringify(b.content), isError: Boolean(b.is_error) });
+    }
+  }
+  for (const m of messages) {
+    conversationCost += m.costMicros;
+    const blocks = JSON.parse(m.content) as Block[];
+    if (m.role === 'user') {
+      const typed = blocks.filter((b) => b.type === 'text' && b.text && !b.text.startsWith('<portal>You staged'));
+      for (const b of typed) items.push({ kind: 'you', at: m.createdAt, text: stripPortalNote(b.text!) });
+      continue;
+    }
+    const prev = items[items.length - 1];
+    const calls = blocks
+      .filter((b) => b.type === 'tool_use')
+      .map((b) => ({ name: b.name!, input: b.input, result: results.get(b.id!)?.text ?? '(no result)', isError: results.get(b.id!)?.isError ?? false }));
+    const texts = blocks.filter((b) => b.type === 'text' && b.text?.trim()).map((b) => b.text!.trim());
+    const tokens = { input: m.inputTokens, output: m.outputTokens, cached: m.cacheReadTokens };
+    // One bubble per run of model calls, so a reply with several tool rounds reads as one answer.
+    if (prev?.kind === 'claude') {
+      prev.texts.push(...texts);
+      prev.calls.push(...calls);
+      prev.cost += m.costMicros;
+      prev.tokens.input += tokens.input;
+      prev.tokens.output += tokens.output;
+      prev.tokens.cached += tokens.cached;
+    } else items.push({ kind: 'claude', at: m.createdAt, texts, calls, cost: m.costMicros, tokens, model: m.model });
+  }
+  for (const plan of plans) items.push({ kind: 'plan', at: plan.createdAt, plan });
+  items.sort((a, b) => a.at.getTime() - b.at.getTime());
+}
+
+const callLabels: Record<string, string> = {
+  find_clients: 'Searched clients',
+  get_client: 'Opened a client',
+  list_projects: 'Listed projects',
+  get_project: 'Opened a project',
+  get_task: 'Opened a task',
+  list_invoices: 'Listed invoices',
+  get_invoice: 'Opened an invoice',
+  calendar: 'Checked the calendar',
+  recent_activity: 'Read the activity log',
+  submit_plan: 'Submitted a plan',
+};
+const callLabel = (name: string) => callLabels[name] ?? `Staged: ${name.replace(/_/g, ' ')}`;
+
+const planStatus: Record<PlanView['status'], { label: string; tone: Tone }> = {
+  pending: { label: 'Waiting for you', tone: 'warning' },
+  applied: { label: 'Applied', tone: 'success' },
+  cancelled: { label: 'Cancelled', tone: 'neutral' },
+  undone: { label: 'Undone', tone: 'neutral' },
+  failed: { label: 'Not applied', tone: 'danger' },
+};
+const counts = (c: { creates: number; updates: number; deletes: number }) => `${c.creates} to create, ${c.updates} to change, ${c.deletes} to delete`;
+const kindLabel = { create: 'New', update: 'Change', delete: 'Delete' } as const;
+const kindClass = { create: 'text-success', update: 'text-primary', delete: 'text-danger' } as const;
+const pretty = (v: unknown) => {
+  const s = typeof v === 'string' ? v : JSON.stringify(v, null, 2);
+  try {
+    return JSON.stringify(JSON.parse(s), null, 2).slice(0, 4000);
+  } catch {
+    return s.slice(0, 4000);
+  }
+};
+---
+
+<AppLayout title="Assistant" nav={adminNav} active="/admin/assistant" user={{ name: admin.name, company: 'Admin' }} signOut>
+  <p class="text-sm text-muted">Admin</p>
+  <h1 class="font-display text-3xl sm:text-4xl">Assistant</h1>
+  <p class="mt-2 max-w-2xl text-muted">
+    Ask for changes in plain words: projects, tasks, comments, milestones, notes, time, draft invoices and clients. It looks things up and proposes a plan; nothing changes until you press Apply, and applied plans can be undone.
+  </p>
+  <p class="mt-2 text-sm text-muted" data-spent>
+    Spent this month: {formatUsd(spent)} of {formatUsd(budget)} · Model: {site.assistant.model}
+  </p>
+
+  {notice && <p role="status" class="mt-6 rounded-2xl bg-success/12 px-4 py-3 text-sm text-success">{notice}</p>}
+  {error && <p role="alert" class="mt-6 rounded-2xl bg-danger/10 px-4 py-3 text-sm text-danger">{error}</p>}
+
+  <div class="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_15rem]">
+    <section aria-label="Conversation" class="min-w-0">
+      {!enabled && (
+        <Card>
+          <h2 class="font-display text-xl">Turn on the assistant</h2>
+          <p class="mt-2 text-muted">
+            It needs a Claude API key. Create one at platform.claude.com (Settings, API keys), then run
+            <code class="rounded-md bg-ink/5 px-1.5 py-0.5 text-sm">npx wrangler secret put ANTHROPIC_API_KEY</code>. Locally, add it to <code class="rounded-md bg-ink/5 px-1.5 py-0.5 text-sm">.dev.vars</code>.
+          </p>
+        </Card>
+      )}
+
+      {current && <h2 class="mb-4 font-display text-xl break-words">{current.title}</h2>}
+      {!current && enabled && (
+        <Card>
+          <p class="font-medium">Try something like:</p>
+          <ul class="mt-2 list-disc space-y-1 pl-5 text-muted">
+            <li>Add a task “Set up staging site” to Acme’s website project.</li>
+            <li>Mark the logo tasks on the bakery project done and add a launch milestone for next Friday.</li>
+            <li>Log 2.5 hours yesterday on the homepage task, then draft an invoice for that project.</li>
+            <li>Which invoices are overdue?</li>
+          </ul>
+        </Card>
+      )}
+
+      <ol class="space-y-4" data-chat>
+        {items.map((item) => (
+          <li>
+            {item.kind === 'you' && (
+              <div class="ml-auto max-w-[85%] rounded-2xl bg-primary-soft px-4 py-3 break-words whitespace-pre-line" data-you>{item.text}</div>
+            )}
+            {item.kind === 'claude' && (
+              <div class="max-w-[95%]" data-claude>
+                {item.calls.length > 0 && (
+                  <ul class="mb-2 flex flex-wrap gap-1.5" aria-label="What it did">
+                    {item.calls.map((c) => (
+                      <li class={`rounded-lg px-2 py-1 text-xs ${c.isError ? 'bg-warning/12 text-warning' : 'bg-ink/5 text-muted'}`} data-call={c.name} data-call-error={c.isError ? '' : undefined}>
+                        {callLabel(c.name)}{c.isError && ' (error, retried)'}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {item.texts.length > 0 && (
+                  <div class="rounded-2xl bg-surface px-4 py-3 leading-relaxed break-words whitespace-pre-line shadow-soft ring-1 ring-line">{item.texts.join('\n\n')}</div>
+                )}
+                <details class="mt-1.5 text-xs text-muted">
+                  <summary class="cursor-pointer">
+                    {formatUsd(item.cost)} · {item.tokens.input.toLocaleString()} in, {item.tokens.output.toLocaleString()} out{item.tokens.cached > 0 && `, ${item.tokens.cached.toLocaleString()} cached`}
+                  </summary>
+                  <div class="mt-2 space-y-2">
+                    <p>Model: {item.model}. “In” counts new input tokens at full price; cached ones cost a small fraction.</p>
+                    {item.calls.map((c) => (
+                      <div class="rounded-2xl bg-ink/5 p-3">
+                        <p class="font-medium text-ink">{c.name}</p>
+                        <pre class="mt-1 overflow-x-auto text-[11px] whitespace-pre-wrap break-all">{pretty(c.input)}</pre>
+                        <p class={`mt-2 font-medium ${c.isError ? 'text-warning' : 'text-ink'}`}>{c.isError ? 'Error sent back to Claude' : 'Result'}</p>
+                        <pre class="mt-1 max-h-60 overflow-auto text-[11px] whitespace-pre-wrap break-all">{pretty(c.result)}</pre>
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              </div>
+            )}
+            {item.kind === 'plan' && (
+              <div id={`plan-${item.plan.number}`} class="scroll-mt-24" data-plan={item.plan.number} data-plan-status={item.plan.status}>
+                <Card>
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="font-display text-lg">Plan {item.plan.number}</h3>
+                    <StatusBadge tone={planStatus[item.plan.status].tone}>{planStatus[item.plan.status].label}</StatusBadge>
+                  </div>
+                  <p class="mt-1">{item.plan.summary}</p>
+                  <p class="mt-2 text-sm text-muted" data-plan-counts>
+                    Claude declared {counts(item.plan.declared)}; the portal checked the plan and it matches.
+                  </p>
+                  <ul class="mt-4 space-y-3">
+                    {item.plan.body.changes.map((c) => (
+                      <li class="rounded-2xl bg-canvas px-4 py-3 ring-1 ring-line" data-change={c.kind}>
+                        <p><span class={`mr-1.5 text-xs font-semibold tracking-wide uppercase ${kindClass[c.kind]}`}>{kindLabel[c.kind]}</span>{c.text}</p>
+                        {c.fields && c.fields.length > 0 && (
+                          <dl class="mt-2 space-y-1 text-sm">
+                            {c.fields.map((f) => (
+                              <div class="flex flex-wrap gap-x-2">
+                                <dt class="text-muted">{f.label}:</dt>
+                                <dd class="min-w-0 break-words">
+                                  {f.before != null && <><span class="text-muted line-through">{f.before}</span> → </>}
+                                  <span>{f.after ?? '(empty)'}</span>
+                                </dd>
+                              </div>
+                            ))}
+                          </dl>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                  {item.plan.result?.written != null && (
+                    <p class="mt-3 text-sm text-muted" data-plan-result>
+                      Expected to write {item.plan.result.expected} rows; the database wrote {item.plan.result.written}.
+                      {item.plan.result.undoneWritten != null && ` Undo restored ${item.plan.result.undoneWritten}.`}
+                    </p>
+                  )}
+                  {item.plan.result?.error && <p class="mt-3 text-sm text-danger">{item.plan.result.error}</p>}
+                  {(item.plan.status === 'pending' || item.plan.status === 'applied') && (
+                    <form method="post" class="mt-4 flex flex-wrap gap-2">
+                      <input type="hidden" name="plan" value={item.plan.id} />
+                      {item.plan.status === 'pending' ? (
+                        <>
+                          <Button type="submit" name="intent" value="apply" data-apply>Apply</Button>
+                          <Button type="submit" name="intent" value="cancel" variant="secondary" data-cancel>Cancel</Button>
+                        </>
+                      ) : (
+                        <Button type="submit" name="intent" value="undo" variant="ghost" size="sm" data-undo>Undo this plan</Button>
+                      )}
+                    </form>
+                  )}
+                  <p class="mt-3 text-xs text-muted">
+                    Proposed {formatWhen(item.plan.createdAt)}{item.plan.decidedAt && ` · decided ${formatWhen(item.plan.decidedAt)}`}{item.plan.undoneAt && ` · undone ${formatWhen(item.plan.undoneAt)}`}
+                  </p>
+                </Card>
+              </div>
+            )}
+          </li>
+        ))}
+      </ol>
+
+      {enabled && (
+        <form method="post" id="composer" class="mt-6 scroll-mt-24" data-composer>
+          <input type="hidden" name="intent" value="send" />
+          {current && <input type="hidden" name="c" value={current.id} />}
+          <label for="message" class="text-sm font-medium">{current ? 'Reply' : 'What should I do?'}</label>
+          <textarea id="message" name="message" required maxlength={MAX_MESSAGE} rows="3" class={textareaClass} placeholder="e.g. Add a task to…"></textarea>
+          <div class="mt-3 flex flex-wrap items-center gap-3">
+            <Button type="submit" data-send>Send</Button>
+            <p class="text-sm text-muted" data-thinking hidden>Working on it. This can take up to a minute…</p>
+            {current && <p class="text-sm text-muted">This conversation: {formatUsd(conversationCost)}</p>}
+          </div>
+        </form>
+      )}
+    </section>
+
+    <aside aria-label="Conversations" class="min-w-0">
+      <Button href="/admin/assistant" variant="secondary" class="w-full">New chat</Button>
+      {conversations.length > 0 && (
+        <ul class="mt-4 space-y-1">
+          {conversations.map((c) => (
+            <li>
+              <a
+                href={`/admin/assistant?c=${c.id}#composer`}
+                class={`block truncate rounded-xl px-3 py-2 text-sm transition ${c.id === current?.id ? 'bg-primary-soft font-medium text-primary' : 'text-muted hover:bg-primary-soft/60'}`}
+              >
+                {c.title}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </aside>
+  </div>
+</AppLayout>
+
+<script>
+  // Sending waits for Claude (and its tool calls) to finish; show that it's working.
+  const form = document.querySelector<HTMLFormElement>('[data-composer]');
+  form?.addEventListener('submit', () => {
+    const button = form.querySelector<HTMLButtonElement>('[data-send]');
+    if (button) button.disabled = true;
+    form.querySelector<HTMLElement>('[data-thinking]')?.removeAttribute('hidden');
+  });
+  // Enter sends, Shift+Enter adds a line.
+  form?.querySelector('textarea')?.addEventListener('keydown', (e) => {
+    const ev = e as KeyboardEvent;
+    if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) {
+      ev.preventDefault();
+      form.requestSubmit();
+    }
+  });
+</script>

@@ -149,6 +149,22 @@ export interface SiteConfig {
    * is needed. Empty turns it off. Only public pages are counted.
    */
   analytics: { cloudflareToken: string };
+  /**
+   * The admin's AI assistant (/admin/assistant). Needs the ANTHROPIC_API_KEY
+   * secret. Claude proposes changes as a plan; nothing is written until the
+   * admin presses Apply. See src/lib/assistant/.
+   */
+  assistant: {
+    /** Claude model id, e.g. 'claude-opus-5-5' or the cheaper 'claude-sonnet-5-5'. */
+    model: string;
+    /** How hard the model thinks: 'low', 'medium' or 'high'. Higher costs more. */
+    effort: 'low' | 'medium' | 'high';
+    /** Stop answering for the rest of the month once this much (in US dollars) is spent. */
+    monthlyBudgetUsd: number;
+    /** Most changes one plan may hold, and most of them that may be deletions. */
+    maxChangesPerPlan: number;
+    maxDeletesPerPlan: number;
+  };
 }
 
 export interface Offer {
@@ -433,5 +449,12 @@ export const site: SiteConfig = {
   },
   analytics: {
     cloudflareToken: '',
+  },
+  assistant: {
+    model: 'claude-opus-5-5',
+    effort: 'medium',
+    monthlyBudgetUsd: 20,
+    maxChangesPerPlan: 25,
+    maxDeletesPerPlan: 5,
   },
 };

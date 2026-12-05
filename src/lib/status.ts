@@ -4,6 +4,7 @@
  * throws; slow outside services time out after a few seconds.
  */
 import { env } from 'cloudflare:workers';
+import Anthropic from '@anthropic-ai/sdk';
 import { and, desc, gte, inArray, sql } from 'drizzle-orm';
 import { getDb, schema } from '../db';
 import { site } from '../config/site';
@@ -11,6 +12,7 @@ import { allowedHosts } from './auth';
 import { emailEnabled } from './email';
 import { stripeEnabled, stripeTestMode } from './stripe';
 import { formatWhen } from './activity';
+import { formatUsd, spentThisMonth } from './assistant/run';
 import journal from '../../migrations/meta/_journal.json';
 
 export type CheckState = 'ok' | 'warn' | 'fail' | 'off';
@@ -181,6 +183,25 @@ export async function runChecks(origin: string): Promise<Check[]> {
       if (needsBooking && !site.booking.url.trim())
         return { state: 'warn', detail: `${site.offers.length} offers for sale. No booking link, so buyers are told you’ll email them to schedule.`, fix: 'Paste your Cal.com or Calendly link into site.booking.url.' };
       return { state: 'ok', detail: `${site.offers.length} offers for sale${needsBooking ? ', with a booking link after payment' : ''}.` };
+    }),
+
+    safely('assistant', 'AI assistant (Claude)', async () => {
+      const key = env.ANTHROPIC_API_KEY ?? '';
+      if (!key) return { state: 'off', detail: 'ANTHROPIC_API_KEY isn’t set, so the assistant is off.', fix: 'Create a key at platform.claude.com, then run: npx wrangler secret put ANTHROPIC_API_KEY' };
+      if (key !== key.trim() || /\s|["']/.test(key)) return { state: 'fail', detail: 'ANTHROPIC_API_KEY contains spaces, line breaks or quotes from pasting.', fix: 'Paste just the key: npx wrangler secret put ANTHROPIC_API_KEY' };
+      const spent = await spentThisMonth();
+      const budget = site.assistant.monthlyBudgetUsd * 1_000_000;
+      const usage = `${formatUsd(spent)} of the ${formatUsd(budget)} monthly budget used.`;
+      try {
+        // Looking up the model is free, and proves the key works and the model name is right.
+        await new Anthropic({ apiKey: key, baseURL: env.ANTHROPIC_BASE_URL || undefined, timeout: 8000, maxRetries: 0 }).models.retrieve(site.assistant.model);
+      } catch (err) {
+        if (err instanceof Anthropic.AuthenticationError) return { state: 'fail', detail: 'Anthropic rejected the API key.', fix: 'Create a new key and run: npx wrangler secret put ANTHROPIC_API_KEY' };
+        if (err instanceof Anthropic.NotFoundError) return { state: 'fail', detail: `The model “${site.assistant.model}” wasn’t found.`, fix: 'Fix site.assistant.model in src/config/site.ts.' };
+        if (err instanceof Anthropic.APIError && err.status) return { state: 'warn', detail: `Anthropic answered ${err.status}. ${usage}` };
+        return { state: 'warn', detail: `Couldn’t reach Anthropic: ${message(err)}. ${usage}` };
+      }
+      return { state: spent >= budget ? 'warn' : 'ok', detail: `Key works with ${site.assistant.model}. ${usage}`, fix: spent >= budget ? 'Raise site.assistant.monthlyBudgetUsd to keep using it this month.' : undefined };
     }),
 
     safely('problems', 'Problems in the last 7 days', async () => {
