@@ -13,6 +13,8 @@ export interface AppNavItem {
   href: string;
   /** SVG path data for a 24x24 outline icon. */
   icon: string;
+  /** Leave out of the phone tab bar (it only fits about seven items). */
+  desktopOnly?: boolean;
 }
 
 interface Props {
@@ -87,7 +89,7 @@ const avatar = user.image !== undefined ? user.image : (Astro.locals.user?.image
     style="margin-bottom: env(safe-area-inset-bottom)"
     aria-label="Main"
   >
-    {nav.map((item) => {
+    {nav.filter((item) => !item.desktopOnly || item.href === active).map((item) => {
       const isActive = item.href === active;
       return (
         <a

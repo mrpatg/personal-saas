@@ -5,19 +5,23 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { ADMIN, CLIENT, OTHER, alert, expectNoSidewaysScroll, notice, signIn, sql, stripeSignature } from './helpers';
+import { call, say, startMockClaude, toolResults } from './mock-claude';
 
 test.describe.configure({ mode: 'serial' });
 
 let admin: Page;
 let client: Page;
 const ids: Record<string, string> = {};
+let claude: ReturnType<typeof startMockClaude>;
 
 test.beforeAll(async ({ browser }) => {
+  claude = startMockClaude();
   admin = await (await browser.newContext()).newPage();
   client = await (await browser.newContext({ viewport: { width: 375, height: 812 } })).newPage();
 });
 
 test.afterAll(async () => {
+  await claude.close();
   await admin.context().close();
   await client.context().close();
 });
@@ -666,13 +670,121 @@ test('the admin Status page shows the core checks passing', async () => {
   expect((await json.json()).checks.length).toBeGreaterThan(3);
 });
 
+/* ---------- AI assistant (with a fake Claude API, see tests/mock-claude.ts) ---------- */
+
+test('the AI assistant proposes a plan, checks its own count, and changes nothing until Apply', async () => {
+  const tasks = sql<{ id: string; title: string; status: string }>(`select id, title, status from task where project_id='${ids.project}' order by position`);
+  const target = tasks.find((t) => t.title === 'Build contact form')!;
+  ids.aiTask = target.id;
+  ids.aiTaskStatus = target.status;
+  claude.requests.length = 0;
+  claude.queue.push(
+    call({ name: 'list_projects', input: {} }),
+    // Bad output on purpose: a missing field and a made-up id. Both go back to Claude as errors.
+    call(
+      { name: 'create_task', input: { projectId: ids.project } },
+      { name: 'update_task', input: { taskId: 'made-up-id', status: 'done' } },
+    ),
+    call(
+      { name: 'create_task', input: { projectId: ids.project, title: 'Write launch email' } },
+      { name: 'update_task', input: { taskId: target.id, status: 'done' } },
+    ),
+    // Declares the wrong count, so the portal rejects it and discards the staged changes.
+    call({ name: 'submit_plan', input: { summary: 'Add a task and finish another', creates: 2, updates: 1, deletes: 0 } }),
+    call(
+      { name: 'create_task', input: { projectId: ids.project, title: 'Write launch email' } },
+      { name: 'update_task', input: { taskId: target.id, status: 'done' } },
+    ),
+    call({ name: 'submit_plan', input: { summary: 'Add a launch email task and finish the contact form', creates: 1, updates: 1, deletes: 0 } }),
+    say('Plan 1 adds “Write launch email” and marks “Build contact form” done. Press Apply when you’re happy.'),
+  );
+
+  await admin.goto('/admin');
+  await admin.click('[data-assistant-link]');
+  await expect(admin).toHaveURL(/\/admin\/assistant/);
+  await admin.fill('textarea[name=message]', 'Add a task "Write launch email" to the website project and mark the contact form task done');
+  await admin.click('[data-send]');
+  await expect(admin).toHaveURL(/\?c=/);
+  ids.aiChat = new URL(admin.url()).searchParams.get('c')!;
+
+  // What the portal sent to Claude.
+  const [first] = claude.requests;
+  expect(first.model).toBe('claude-opus-5-5');
+  expect(first.cache_control).toEqual({ type: 'ephemeral' });
+  expect(first.tools.map((t: { name: string }) => t.name)).toContain('submit_plan');
+  expect(first.messages[0].content[0].text).toMatch(/^<portal>Today is \d{4}-\d{2}-\d{2}/);
+  expect(toolResults(claude.requests[1])[0].content).toContain('Website rebuild');
+  const errors = toolResults(claude.requests[2]);
+  expect(errors.every((r) => r.is_error)).toBe(true);
+  expect(errors[0].content).toContain('input.title is required');
+  expect(errors[1].content).toContain('No task with id made-up-id');
+  const rejected = toolResults(claude.requests[4])[0];
+  expect(rejected.is_error).toBe(true);
+  expect(rejected.content).toContain('You declared 2 creates');
+  expect(claude.requests).toHaveLength(7);
+
+  // The plan waits for the admin; nothing has changed yet.
+  const plan = admin.locator('[data-plan="1"]');
+  await expect(plan).toHaveAttribute('data-plan-status', 'pending');
+  await expect(plan.locator('[data-change]')).toHaveCount(2);
+  await expect(plan).toContainText('Write launch email');
+  await expect(plan).toContainText('1 to create, 1 to change, 0 to delete');
+  await expect(admin.locator('[data-call-error]')).toHaveCount(3);
+  await expect(admin.locator('[data-claude]').last()).toContainText('Press Apply');
+  await expect(admin.locator('[data-spent]')).toContainText('Spent this month: $0.0');
+  expect(sql(`select id from task where title='Write launch email'`)).toHaveLength(0);
+  expect(sql<{ status: string }>(`select status from task where id='${target.id}'`)[0].status).toBe(target.status);
+
+  await plan.locator('[data-apply]').click();
+  await expect(notice(admin)).toContainText('Plan 1 applied: 2 changes, 2 rows written, as expected');
+  await expect(admin.locator('[data-plan="1"]')).toHaveAttribute('data-plan-status', 'applied');
+  expect(sql(`select id from task where title='Write launch email' and project_id='${ids.project}'`)).toHaveLength(1);
+  expect(sql<{ status: string }>(`select status from task where id='${target.id}'`)[0].status).toBe('done');
+  const log = sql<{ action: string; summary: string }>("select action, summary from activity_log where summary like '%AI plan 1%' order by created_at");
+  expect(log.map((l) => l.action)).toEqual(expect.arrayContaining(['ai.plan_applied', 'task.created', 'task.updated']));
+});
+
+test('an applied AI plan can be undone', async () => {
+  await admin.locator('[data-plan="1"] [data-undo]').click();
+  await expect(notice(admin)).toContainText('Plan 1 undone. 2 rows restored');
+  await expect(admin.locator('[data-plan="1"]')).toHaveAttribute('data-plan-status', 'undone');
+  expect(sql(`select id from task where title='Write launch email'`)).toHaveLength(0);
+  expect(sql<{ status: string }>(`select status from task where id='${ids.aiTask}'`)[0].status).toBe(ids.aiTaskStatus);
+});
+
+test('an AI plan is refused if its rows changed after it was made', async () => {
+  claude.requests.length = 0;
+  claude.queue.push(
+    call({ name: 'update_task', input: { taskId: ids.aiTask, title: 'Build the contact form' } }),
+    call({ name: 'submit_plan', input: { summary: 'Rename the contact form task', creates: 0, updates: 1, deletes: 0 } }),
+    say('Plan 2 renames the task.'),
+  );
+  await admin.fill('textarea[name=message]', 'Rename the contact form task to "Build the contact form"');
+  await admin.click('[data-send]');
+  await expect(admin.locator('[data-plan="2"]')).toHaveAttribute('data-plan-status', 'pending');
+  // Claude was told what happened to plan 1.
+  expect(claude.requests[0].messages.at(-1).content[0].text).toContain('Plan 1 ("Add a launch email task and finish the contact form") is now undone.');
+
+  // Someone edits the task by hand before the plan is applied.
+  sql(`update task set updated_at = updated_at + 1000 where id='${ids.aiTask}'`);
+  await admin.locator('[data-plan="2"] [data-apply]').click();
+  await expect(alert(admin)).toContainText('was changed after the plan was made');
+  await expect(admin.locator('[data-plan="2"]')).toHaveAttribute('data-plan-status', 'failed');
+  expect(sql<{ title: string }>(`select title from task where id='${ids.aiTask}'`)[0].title).toBe('Build contact form');
+});
+
+test('clients cannot open the AI assistant', async () => {
+  await client.goto('/admin/assistant');
+  await expect(client).not.toHaveURL(/\/admin\/assistant/);
+});
+
 test('main screens fit a 375px phone without sideways scrolling', async () => {
   for (const path of ['/app', '/app/projects', `/app/projects/${ids.project}`, `/app/tasks/${ids.task}`, '/app/invoices', `/app/invoices/${ids.invoice}`]) {
     await client.goto(path);
     await expectNoSidewaysScroll(client);
   }
   await admin.setViewportSize({ width: 375, height: 812 });
-  for (const path of ['/admin', '/admin/calendar', `/admin/clients?notes=${ids.client}`, '/admin/clients', '/admin/projects', `/admin/projects/${ids.project}`, `/admin/tasks/${ids.task}`, '/admin/invoices', `/admin/invoices/${ids.invoice}`, '/admin/activity', '/admin/status', '/admin/leads']) {
+  for (const path of ['/admin', '/admin/calendar', `/admin/clients?notes=${ids.client}`, '/admin/clients', '/admin/projects', `/admin/projects/${ids.project}`, `/admin/tasks/${ids.task}`, '/admin/invoices', `/admin/invoices/${ids.invoice}`, '/admin/activity', '/admin/status', '/admin/leads', '/admin/assistant', `/admin/assistant?c=${ids.aiChat}`]) {
     await admin.goto(path);
     await expectNoSidewaysScroll(admin);
   }
@@ -692,7 +804,7 @@ test('Start fresh clears all test data but keeps the admin', async () => {
   await admin.fill('input[name=confirm]', 'start fresh');
   await admin.click('button:has-text("Delete test data")');
   await expect(admin.locator('main [role=status]')).toContainText('All test data is gone');
-  for (const table of ['invoice', 'invoice_line', 'work_entry', 'project', 'task', 'task_comment', 'milestone', 'client_note', 'lead', 'purchase']) {
+  for (const table of ['invoice', 'invoice_line', 'work_entry', 'project', 'task', 'task_comment', 'milestone', 'client_note', 'lead', 'purchase', 'ai_conversation', 'ai_message', 'ai_plan']) {
     expect(sql(`select count(*) as n from ${table}`)[0], table).toEqual({ n: 0 });
   }
   expect(sql<{ role: string }>('select role from user').map((u) => u.role)).toEqual(['admin']);

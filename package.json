@@ -17,6 +17,7 @@
     "test": "playwright test"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "@astrojs/cloudflare": "^14.4.9",
     "@better-auth/drizzle-adapter": "^1.7.27",
     "@fontsource-variable/open-sans": "^5.3.0",

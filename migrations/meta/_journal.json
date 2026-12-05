@@ -71,6 +71,13 @@
       "when": 1796142833479,
       "tag": "0009_leads_purchases_rate_limit",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796497998111,
+      "tag": "0010_ai_assistant",
+      "breakpoints": true
     }
   ]
 }

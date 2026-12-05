@@ -12,3 +12,7 @@ STRIPE_WEBHOOK_SECRET=
 
 # Resend (email). Without it, emails are skipped and logged instead of sent.
 RESEND_API_KEY=
+
+# Claude API (the admin's AI assistant at /admin/assistant). Get a key at
+# https://platform.claude.com (Settings → API keys). Without it the assistant is off.
+ANTHROPIC_API_KEY=
