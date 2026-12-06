@@ -78,6 +78,13 @@
       "when": 1796497998111,
       "tag": "0010_ai_assistant",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1796594284320,
+      "tag": "0011_ai_spend",
+      "breakpoints": true
     }
   ]
 }

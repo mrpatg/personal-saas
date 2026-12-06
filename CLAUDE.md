@@ -181,7 +181,7 @@ drizzle.config.ts     # drizzle-kit config
   `/admin/clients` (`?edit=<id>` opens the pop-up); every change is logged
   with the before and after values.
 - **AI assistant** (`/admin/assistant`, `src/lib/assistant/`, tables
-  `ai_conversation`, `ai_message`, `ai_plan`; see `docs/ai-assistant.md`).
+  `ai_conversation`, `ai_message`, `ai_plan`, `ai_spend`; see `docs/ai-assistant.md`).
   The admin chats with Claude (`site.assistant.model`, needs the
   `ANTHROPIC_API_KEY` secret). Claude can only act through the tools in
   `tools.ts`: look-ups read; change tools never write, they stage single-row
@@ -193,8 +193,10 @@ drizzle.config.ts     # drizzle-kit config
   and rolls back if the rows written differ from the rows expected. Applied
   plans can be undone from the snapshots (refused if those rows were edited
   since). Each plan and each change is logged. Clients and projects can't be
-  deleted, and it can't send invoices or emails. Tokens and cost are stored
-  per message; answering stops once `monthlyBudgetUsd` is spent this month.
+  deleted, and it can't send invoices or emails. Every Claude call's tokens and
+  cost go in `ai_spend` (a permanent ledger Start fresh keeps); the page shows
+  this month, all time and per chat, and answering stops once
+  `monthlyBudgetUsd` is spent this month.
   **A new table it should write to** goes in `TABLES` in `rows.ts`, and a new
   feature it should handle gets a tool in `tools.ts` (and a test). Tests use
   a fake Claude API (`tests/mock-claude.ts`) via `ANTHROPIC_BASE_URL`.
@@ -216,7 +218,7 @@ drizzle.config.ts     # drizzle-kit config
 - **Start fresh** (`/admin/start-fresh`, linked from the Status page,
   `src/lib/reset.ts`). Before going live, deletes every non-admin account and
   all projects, tasks, comments, work, invoices, milestones, notes, leads,
-  purchases and AI assistant chats, their images and the activity log in one batch, after the admin types
+  purchases and AI assistant chats (not the `ai_spend` cost record), their images and the activity log in one batch, after the admin types
   `START FRESH`. Invoice numbering restarts at `firstInvoiceNumber`. Admins and
   their sign-ins are kept. Its regression test runs last.
 - **Money totals** on `/admin/invoices`: Collected (paid invoices by paid

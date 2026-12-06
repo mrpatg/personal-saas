@@ -51,17 +51,56 @@ export function costMicros(model: string, u: { input_tokens: number; output_toke
 
 const monthStart = () => new Date(`${todayISO().slice(0, 7)}-01T00:00:00Z`);
 
-/** Spent this calendar month, in micros. */
-export async function spentThisMonth(): Promise<number> {
-  const row = await getDb()
-    .select({ total: sql<number>`coalesce(sum(${schema.aiMessage.costMicros}), 0)` })
-    .from(schema.aiMessage)
-    .where(gte(schema.aiMessage.createdAt, monthStart()))
-    .get();
-  return row?.total ?? 0;
+export interface SpendTotal {
+  /** Millionths of a dollar. */
+  micros: number;
+  /** Claude API calls. */
+  calls: number;
+  inputTokens: number;
+  outputTokens: number;
+  cachedTokens: number;
 }
 
-export const formatUsd = (micros: number) => `$${(micros / 1_000_000).toFixed(micros > 0 && micros < 10_000 ? 3 : 2)}`;
+/** Totals from the permanent spend record (ai_spend), optionally since a date. */
+async function spendSince(since?: Date): Promise<SpendTotal> {
+  const s = schema.aiSpend;
+  const row = await getDb()
+    .select({
+      micros: sql<number>`coalesce(sum(${s.costMicros}), 0)`,
+      calls: sql<number>`count(*)`,
+      inputTokens: sql<number>`coalesce(sum(${s.inputTokens} + ${s.cacheWriteTokens}), 0)`,
+      outputTokens: sql<number>`coalesce(sum(${s.outputTokens}), 0)`,
+      cachedTokens: sql<number>`coalesce(sum(${s.cacheReadTokens}), 0)`,
+    })
+    .from(s)
+    .where(since ? gte(s.createdAt, since) : undefined)
+    .get();
+  return row ?? { micros: 0, calls: 0, inputTokens: 0, outputTokens: 0, cachedTokens: 0 };
+}
+
+/** Spent this calendar month, in micros (what the monthly budget counts). */
+export async function spentThisMonth(): Promise<number> {
+  return (await spendSince(monthStart())).micros;
+}
+
+/** This month's and all-time spending, for the Assistant page. */
+export async function spendTotals(): Promise<{ month: SpendTotal; allTime: SpendTotal }> {
+  const [month, allTime] = await Promise.all([spendSince(monthStart()), spendSince()]);
+  return { month, allTime };
+}
+
+/** Cost of each chat so far, by conversation id. */
+export async function spendByConversation(): Promise<Map<string, number>> {
+  const s = schema.aiSpend;
+  const rows = await getDb()
+    .select({ id: s.conversationId, micros: sql<number>`sum(${s.costMicros})` })
+    .from(s)
+    .groupBy(s.conversationId)
+    .all();
+  return new Map(rows.filter((r) => r.id).map((r) => [r.id!, r.micros]));
+}
+
+export const formatUsd = (micros: number) => `$${(micros / 1_000_000).toFixed(micros > 0 && micros < 1_000_000 ? 3 : 2)}`;
 
 /* ---------- Prompt ---------- */
 
@@ -167,6 +206,21 @@ export async function runAssistant(opts: { conversationId: string; admin: { id: 
         costMicros: usage ? costMicros(usage.model, usage.u) : 0,
       })
       .run();
+    // The permanent cost record: kept even if the chat is later cleared.
+    if (usage)
+      await db
+        .insert(schema.aiSpend)
+        .values({
+          id: crypto.randomUUID(),
+          conversationId,
+          model: usage.model,
+          inputTokens: usage.u.input_tokens,
+          outputTokens: usage.u.output_tokens,
+          cacheReadTokens: usage.u.cache_read_input_tokens ?? 0,
+          cacheWriteTokens: usage.u.cache_creation_input_tokens ?? 0,
+          costMicros: costMicros(usage.model, usage.u),
+        })
+        .run();
   };
 
   // A new message replaces any plan still waiting for a decision.
