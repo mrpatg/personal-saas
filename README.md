@@ -42,7 +42,7 @@ Paste the printed `database_id` into `wrangler.jsonc` (replacing the zeros), the
 ```bash
 npm run db:migrate:remote                      # create tables in the real database
 npx wrangler secret put BETTER_AUTH_SECRET     # paste the output of: openssl rand -base64 32
-npm run deploy                                 # build and upload; prints your live URL
+npm run deploy                                 # build and upload (only from an up-to-date main); prints your live URL
 ```
 
 For automatic deploys, connect the repo in the Cloudflare dashboard

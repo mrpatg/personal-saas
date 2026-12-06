@@ -294,7 +294,10 @@ drizzle.config.ts     # drizzle-kit config
 | Regenerate binding types | `npm run cf-typegen` |
 | Regression tests (build, fresh local DB, real browser) | `npm test` |
 
-Health check: `GET /health` returns `{"status":"ok","db":"ok","migrated":true}`.
+Health check: `GET /health` returns `{"status":"ok","db":"ok","migrated":true,"version":"<commit>","branch":"main","built":"<time>"}`.
+`version` is the commit the live Worker was built from (`src/lib/build-info.ts`,
+filled in by `define` in `astro.config.mjs`); it should match the latest commit
+on `main`. The Status page shows it too.
 If any file in `migrations/` hasn't been applied, it returns 503 with
 `"migrated":false` and a `"pending"` list.
 
@@ -306,6 +309,15 @@ If any file in `migrations/` hasn't been applied, it returns 503 with
   If the deploy command is plain `npx wrangler deploy`, new tables never reach
   production and pages fail with `no such table`. Every push to `main`
   deploys, so keep `main` working.
+- **Only `main` goes live.** Both deploy scripts run `scripts/deploy-guard.mjs`
+  first. On Workers Builds it refuses to deploy any branch but `main` (so a
+  preview/non-production build can never replace the live site, even if its
+  command is set to `npm run deploy:ci`; leave that command as the default
+  `npx wrangler versions upload`/preview). Locally, `npm run deploy` refuses
+  unless you're on a clean `main` that matches GitHub, because deploying an
+  un-pulled copy rolls the live site back. `ALLOW_ANY_DEPLOY=1` overrides.
+  If the live site ever looks old, compare `/health`'s `version` with `main`,
+  then check Worker → Deployments in Cloudflare for what was deployed last.
 - Secrets: `BETTER_AUTH_SECRET`, `RESEND_API_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `ANTHROPIC_API_KEY` (set with `npx wrangler secret put`). Vars:
   `AUTH_HOSTS` in `wrangler.jsonc` lists custom domains; localhost and
   `*.workers.dev` are always allowed. `PRIMARY_HOST` is the main domain:
