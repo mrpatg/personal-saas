@@ -13,6 +13,7 @@ import { emailEnabled } from './email';
 import { stripeEnabled, stripeTestMode } from './stripe';
 import { formatWhen } from './activity';
 import { formatUsd, spentThisMonth } from './assistant/run';
+import { build, shortCommit } from './build-info';
 import journal from '../../migrations/meta/_journal.json';
 
 export type CheckState = 'ok' | 'warn' | 'fail' | 'off';
@@ -69,6 +70,16 @@ export async function runChecks(origin: string): Promise<Check[]> {
   const url = new URL(origin);
 
   const checks = await Promise.all([
+    safely('version', 'Live version', async () => {
+      if (!build.commit) return { state: 'warn', detail: 'This build doesn’t know which commit it came from (it was built outside git).', fix: 'Deploy through Cloudflare Workers Builds from main, or with "npm run deploy" from an up-to-date main.' };
+      const when = build.builtAt ? `, built ${formatWhen(new Date(build.builtAt))}` : '';
+      const detail = `Commit ${shortCommit} from ${build.branch || 'an unknown branch'}${when}.`;
+      if (build.branch && build.branch !== 'main' && build.branch !== 'HEAD') {
+        return { state: 'warn', detail: `${detail} The live site should run main.`, fix: 'Redeploy main: merge to main, or in Cloudflare open the Worker’s Deployments and deploy the latest main build.' };
+      }
+      return { state: 'ok', detail: `${detail} Compare it with the latest commit on main.` };
+    }),
+
     safely('database', 'Database', async () => {
       const row = await db.select({ n: sql<number>`count(*)` }).from(schema.user).get();
       return { state: 'ok', detail: `Connected. ${row?.n ?? 0} user account${row?.n === 1 ? '' : 's'}.` };

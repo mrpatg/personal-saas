@@ -6,6 +6,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { ADMIN, CLIENT, OTHER, alert, expectNoSidewaysScroll, notice, signIn, sql, stripeSignature } from './helpers';
 import { call, say, startMockClaude, toolResults } from './mock-claude';
+import { execSync, spawnSync } from 'node:child_process';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -31,7 +32,22 @@ test.afterAll(async () => {
 test('health check reports the database and migrations are fine', async ({ request }) => {
   const res = await request.get('/health');
   expect(res.status()).toBe(200);
-  expect(await res.json()).toEqual({ status: 'ok', db: 'ok', migrated: true });
+  const body = await res.json();
+  expect(body).toMatchObject({ status: 'ok', db: 'ok', migrated: true });
+  // The commit the running build came from, so a stale deploy is easy to spot.
+  expect(body.version).toBe(execSync('git rev-parse --short=7 HEAD').toString().trim());
+  expect(Date.parse(body.built)).not.toBeNaN();
+});
+
+test('deploys only go out from the production branch', () => {
+  const guard = (env: Record<string, string>) =>
+    spawnSync(process.execPath, ['scripts/deploy-guard.mjs'], { env: { PATH: process.env.PATH ?? '', ...env } as unknown as NodeJS.ProcessEnv, encoding: 'utf8' });
+  // A Cloudflare build of another branch must never replace the live site.
+  const preview = guard({ WORKERS_CI: '1', WORKERS_CI_BRANCH: 'claude/some-feature', WORKERS_CI_COMMIT_SHA: 'abc1234' });
+  expect(preview.status).toBe(1);
+  expect(preview.stderr).toContain('not "main"');
+  expect(guard({ WORKERS_CI: '1', WORKERS_CI_BRANCH: 'main', WORKERS_CI_COMMIT_SHA: 'abc1234' }).status).toBe(0);
+  expect(guard({ WORKERS_CI: '1', WORKERS_CI_BRANCH: 'claude/some-feature', ALLOW_ANY_DEPLOY: '1' }).status).toBe(0);
 });
 
 test('the public home page shows the offer and fits a phone', async ({ page }) => {
@@ -665,6 +681,7 @@ test('the admin Status page shows the core checks passing', async () => {
   await expect(main.locator('[data-check="database"]')).toHaveAttribute('data-state', 'ok');
   await expect(main.locator('[data-check="migrations"]')).toHaveAttribute('data-state', 'ok');
   await expect(main.locator('[data-check="auth"]')).toHaveAttribute('data-state', 'ok');
+  await expect(main.locator('[data-check="version"]')).toContainText(execSync('git rev-parse --short=7 HEAD').toString().trim());
   const json = await admin.request.get('/admin/status.json');
   expect(json.status()).toBe(200);
   expect((await json.json()).checks.length).toBeGreaterThan(3);
