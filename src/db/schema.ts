@@ -538,3 +538,29 @@ export const aiPlan = sqliteTable(
   },
   (t) => [index('ai_plan_conversation_idx').on(t.conversationId, t.createdAt)],
 );
+
+/**
+ * One row per Claude API call the assistant made: tokens and cost only, no
+ * message text. Unlike ai_message it is never cleared (not by deleting a
+ * chat, not by Start fresh), so it's the running record of what the
+ * assistant has cost, and what the monthly budget counts.
+ */
+export const aiSpend = sqliteTable(
+  'ai_spend',
+  {
+    id: text('id').primaryKey(),
+    /** The chat it was for; kept as plain text so the record outlives the chat. */
+    conversationId: text('conversation_id'),
+    model: text('model').notNull(),
+    inputTokens: integer('input_tokens').notNull().default(0),
+    outputTokens: integer('output_tokens').notNull().default(0),
+    cacheReadTokens: integer('cache_read_tokens').notNull().default(0),
+    cacheWriteTokens: integer('cache_write_tokens').notNull().default(0),
+    /** Millionths of a dollar. */
+    costMicros: integer('cost_micros').notNull().default(0),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [index('ai_spend_created_at_idx').on(t.createdAt)],
+);

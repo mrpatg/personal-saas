@@ -109,8 +109,11 @@ three times. Two things keep that down:
 - **Effort.** `site.assistant.effort` controls how much the model thinks
   before answering. `medium` suits this kind of work; `low` is cheaper.
 
-Every model call's tokens and cost are stored in `ai_message`; the page shows
-this month's total, and answering stops at `monthlyBudgetUsd`. Prices are in
+Every model call's tokens and cost are recorded in `ai_spend`, a ledger that
+is never cleared (not even by Start fresh, since it's a real bill). The
+Assistant page shows this month's spend against the budget, the all-time
+total, token counts, and what each chat cost. Answering stops at
+`monthlyBudgetUsd`. Prices are in
 `PRICES` in `run.ts`; update them if you change models.
 
 ## Testing without a key

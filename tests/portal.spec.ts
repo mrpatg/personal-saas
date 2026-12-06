@@ -749,6 +749,10 @@ test('the AI assistant proposes a plan, checks its own count, and changes nothin
   await expect(admin.locator('[data-call-error]')).toHaveCount(3);
   await expect(admin.locator('[data-claude]').last()).toContainText('Press Apply');
   await expect(admin.locator('[data-spent]')).toContainText('Spent this month: $0.0');
+  // Every Claude call is recorded with its cost: 7 calls of 1,000 new + 2,000 cached input and 100 output tokens.
+  expect(sql<{ n: number; micros: number }>('select count(*) as n, sum(cost_micros) as micros from ai_spend')[0]).toEqual({ n: 7, micros: 7 * (1000 * 4 + 100 * 20 + 2000 * 0.2) });
+  await expect(admin.locator('[data-spent-total]')).toContainText('All time: $0.045');
+  await expect(admin.locator('[data-chat-cost]').first()).toContainText('$0.045');
   expect(sql(`select id from task where title='Write launch email'`)).toHaveLength(0);
   expect(sql<{ status: string }>(`select status from task where id='${target.id}'`)[0].status).toBe(target.status);
 
@@ -826,6 +830,8 @@ test('Start fresh clears all test data but keeps the admin', async () => {
   }
   expect(sql<{ role: string }>('select role from user').map((u) => u.role)).toEqual(['admin']);
   expect(sql<{ action: string }>('select action from activity_log').map((r) => r.action)).toEqual(['site.reset']);
+  // What the assistant cost is a real bill, so its record survives.
+  expect(sql<{ n: number }>('select count(*) as n from ai_spend')[0].n).toBeGreaterThan(0);
 
   // The admin is still signed in; the test client can't sign in any more.
   await admin.goto('/admin');
