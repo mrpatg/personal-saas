@@ -454,3 +454,87 @@ export const rateLimit = sqliteTable(
   },
   (t) => [index('rate_limit_key_idx').on(t.key, t.createdAt)],
 );
+
+/*
+ * AI assistant (/admin/assistant, src/lib/assistant/). The admin chats with
+ * Claude, which reads portal data through typed tools and proposes changes
+ * as a plan. Nothing is written until the admin presses Apply, and every
+ * applied plan keeps a snapshot of the rows it touched so it can be undone.
+ */
+export const aiConversation = sqliteTable(
+  'ai_conversation',
+  {
+    id: text('id').primaryKey(),
+    /** First words of the first message, shown in the conversation list. */
+    title: text('title').notNull(),
+    createdById: text('created_by_id').references(() => user.id, { onDelete: 'set null' }),
+    ...timestamps,
+  },
+  (t) => [index('ai_conversation_updated_at_idx').on(t.updatedAt)],
+);
+
+/**
+ * One message in a conversation, stored exactly as the Claude API saw it
+ * (content blocks as JSON), so the conversation can be replayed unchanged.
+ * Assistant messages also record the tokens used and what they cost.
+ */
+export const aiMessage = sqliteTable(
+  'ai_message',
+  {
+    id: text('id').primaryKey(),
+    conversationId: text('conversation_id')
+      .notNull()
+      .references(() => aiConversation.id, { onDelete: 'cascade' }),
+    /** Order within the conversation, from 0. */
+    seq: integer('seq').notNull(),
+    /** "user" or "assistant" (tool results are user messages, as in the API). */
+    role: text('role', { enum: ['user', 'assistant'] }).notNull(),
+    /** JSON array of content blocks. */
+    content: text('content').notNull(),
+    /** The model that answered (assistant messages). */
+    model: text('model'),
+    inputTokens: integer('input_tokens').notNull().default(0),
+    outputTokens: integer('output_tokens').notNull().default(0),
+    cacheReadTokens: integer('cache_read_tokens').notNull().default(0),
+    cacheWriteTokens: integer('cache_write_tokens').notNull().default(0),
+    /** Cost in millionths of a dollar (1,000,000 = $1.00). */
+    costMicros: integer('cost_micros').notNull().default(0),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [index('ai_message_conversation_idx').on(t.conversationId, t.seq), index('ai_message_created_at_idx').on(t.createdAt)],
+);
+
+export const AI_PLAN_STATUSES = ['pending', 'applied', 'cancelled', 'undone', 'failed'] as const;
+export type AiPlanStatus = (typeof AI_PLAN_STATUSES)[number];
+
+/**
+ * A set of changes Claude proposed in one reply. `declared` is what Claude
+ * said it would do, `changes` what the code worked out (with before/after
+ * values and the exact row operations), `result` what actually happened.
+ */
+export const aiPlan = sqliteTable(
+  'ai_plan',
+  {
+    id: text('id').primaryKey(),
+    /** Running number shown to the admin ("Plan 12"). */
+    number: integer('number').notNull(),
+    conversationId: text('conversation_id')
+      .notNull()
+      .references(() => aiConversation.id, { onDelete: 'cascade' }),
+    status: text('status', { enum: AI_PLAN_STATUSES }).notNull().default('pending'),
+    summary: text('summary').notNull(),
+    /** JSON {creates, updates, deletes}: Claude's own count. */
+    declared: text('declared').notNull(),
+    /** JSON: the changes and row operations (with snapshots) the code built. */
+    changes: text('changes').notNull(),
+    /** JSON: rows actually written, and any error, after apply or undo. */
+    result: text('result'),
+    createdById: text('created_by_id').references(() => user.id, { onDelete: 'set null' }),
+    decidedAt: integer('decided_at', { mode: 'timestamp_ms' }),
+    undoneAt: integer('undone_at', { mode: 'timestamp_ms' }),
+    ...timestamps,
+  },
+  (t) => [index('ai_plan_conversation_idx').on(t.conversationId, t.createdAt)],
+);

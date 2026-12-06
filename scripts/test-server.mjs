@@ -18,6 +18,9 @@ const vars = {
   STRIPE_WEBHOOK_SECRET: 'whsec_regression_tests',
   RESEND_API_KEY: '',
   STRIPE_SECRET_KEY: '',
+  // The AI assistant talks to a fake Claude API that the tests run (tests/mock-claude.ts).
+  ANTHROPIC_API_KEY: 'sk-ant-regression-tests',
+  ANTHROPIC_BASE_URL: `http://127.0.0.1:${process.env.MOCK_CLAUDE_PORT ?? '8799'}`,
 };
 const args = ['wrangler', 'dev', '--port', PORT, '--persist-to', STATE, '--log-level', 'warn'];
 for (const [k, v] of Object.entries(vars)) args.push('--var', `${k}:${v}`);
