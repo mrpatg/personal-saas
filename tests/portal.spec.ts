@@ -799,6 +799,176 @@ test('clients cannot open the AI assistant', async () => {
   await expect(client).not.toHaveURL(/\/admin\/assistant/);
 });
 
+/* ---------- Safe deletion and archiving ---------- */
+
+/** Creates a project for a client through the admin screen and adds tasks; returns its id. */
+async function newProject(clientId: string, name: string, tasks: string[] = []) {
+  await admin.goto('/admin/projects');
+  await admin.selectOption('select[name=clientId]', clientId);
+  await admin.fill('#new-project input[name=name]', name);
+  await admin.locator('form:has(select[name=clientId]) button[type=submit]').click();
+  await expect(admin).toHaveURL(/\/admin\/projects\/[^/?]+/);
+  const id = new URL(admin.url()).pathname.split('/').pop()!;
+  for (const title of tasks) {
+    const form = admin.locator('form:has(input[name=intent][value=add-task])');
+    await form.locator('input[name=title]').fill(title);
+    await form.locator('button[type=submit]').click();
+    await admin.waitForLoadState();
+  }
+  return id;
+}
+
+test('deleting a project moves its unfinished tasks to another project first', async () => {
+  const old = await newProject(ids.client, 'Old landing page', ['Still to do', 'Already done']);
+  const dest = await newProject(ids.other, 'New landing page');
+  sql(`update task set status='done', completed_at=0 where project_id='${old}' and title='Already done'`);
+
+  await admin.goto(`/admin/projects/${old}`);
+  await admin.locator('summary:has-text("Delete this project")').click();
+  const form = admin.locator('[data-delete-project]');
+  await expect(form).toContainText('Move unfinished tasks to');
+  await form.locator('select[name=moveTo]').selectOption(dest);
+  await form.locator('input[name=confirm]').fill('Old landing page');
+  await form.locator('button:has-text("Move tasks and delete")').click();
+
+  await expect(admin).toHaveURL(new RegExp(`/admin/projects/${dest}\\?notice=tasks-moved`));
+  await expect(notice(admin)).toContainText('were moved here');
+  expect(sql(`select id from project where id='${old}'`)).toHaveLength(0);
+  expect(sql<{ title: string }>(`select title from task where project_id='${dest}'`).map((t) => t.title)).toEqual(['Still to do']);
+  expect(sql(`select id from task where title='Already done'`)).toHaveLength(0);
+  await admin.goto('/admin/activity');
+  await expect(admin.locator('main')).toContainText('moved 1 unfinished task to “New landing page”');
+  ids.newLanding = dest;
+});
+
+test('a project with invoices cannot be deleted, only archived, and archived projects are tucked away', async () => {
+  await admin.goto(`/admin/projects/${ids.project}`);
+  await admin.locator('summary:has-text("Delete this project")').click();
+  await expect(admin.locator('main')).toContainText('This project has invoices, so it can\'t be deleted');
+  await expect(admin.locator('[data-delete-project]')).toHaveCount(0);
+
+  sql(`update project set status='archived' where id='${ids.newLanding}'`);
+  await admin.goto('/admin/projects');
+  await expect(admin.locator('main')).not.toContainText('New landing page');
+  await admin.click('a:has-text("Show archived (1)")');
+  await expect(admin.locator('main')).toContainText('New landing page');
+  sql(`update project set status='active' where id='${ids.newLanding}'`);
+});
+
+test('paid and void invoices can be archived: hidden from lists, still searchable and counted', async () => {
+  // INV-1001 was voided earlier.
+  await admin.goto(`/admin/invoices/${ids.invoice}`);
+  await admin.click('button:has-text("Archive")');
+  await expect(notice(admin)).toContainText('Archived');
+  await expect(admin.locator('[data-archived-note]')).toBeVisible();
+
+  await admin.goto('/admin/invoices');
+  const list = admin.locator('main section:has(a[href^="/admin/invoices/"]) ul').last();
+  await expect(list).not.toContainText('INV-1001');
+  await expect(list).toContainText('INV-1002');
+  await admin.goto('/admin/invoices?status=archived');
+  await expect(admin.locator('main')).toContainText('INV-1001');
+  await admin.goto('/admin/invoices?q=1001');
+  await expect(admin.locator('main')).toContainText('INV-1001');
+  await expect(admin.locator('main')).toContainText('archived ones included');
+
+  // The client no longer sees it listed, but the link still works.
+  await client.goto('/app/invoices');
+  await expect(client.locator('main')).not.toContainText('INV-1001');
+  await expect(client.locator('main')).toContainText('INV-1002');
+  expect((await client.goto(`/app/invoices/${ids.invoice}`))?.status()).toBe(200);
+
+  await admin.goto(`/admin/invoices/${ids.invoice}`);
+  await admin.click('button:has-text("Unarchive")');
+  await expect(notice(admin)).toContainText('Back in the invoice lists');
+  expect(sql<{ a: number | null }>(`select archived_at a from invoice where id='${ids.invoice}'`)[0].a).toBeNull();
+});
+
+test('old paid and void invoices can be archived in one go', async () => {
+  sql(`update invoice set issue_date='2020-01-15' where number=1002`);
+  await admin.goto('/admin/invoices');
+  const bulk = admin.locator('[data-archive-old]');
+  await expect(bulk).toContainText('1 paid or void invoice is older than 6 months');
+  await bulk.locator('button').click();
+  await expect(notice(admin)).toContainText('Archived 1 invoice');
+  expect(sql<{ n: number }>(`select count(*) n from invoice where number=1002 and archived_at is not null`)[0].n).toBe(1);
+  // Money totals still count archived invoices.
+  await admin.goto('/admin/invoices?period=all');
+  await expect(admin.locator('main p:text-is("Collected") + p')).toHaveText('$170.00');
+  sql(`update invoice set issue_date=date('now'), archived_at=null where number=1002`);
+});
+
+const REMOVABLE = { name: 'Robin Removable', email: 'robin@test.local', password: 'robin-password-1' };
+const ARCHIVABLE = { name: 'Sam Archived', email: 'sam@test.local', password: 'sam-password-1' };
+
+test('a client without invoices is deleted after their projects move to another client', async () => {
+  await createClient(REMOVABLE);
+  const robin = sql<{ id: string }>(`select id from user where email='${REMOVABLE.email}'`)[0].id;
+  const project = await newProject(robin, 'Robin brochure', ['Write copy']);
+
+  await admin.goto('/admin/clients');
+  await admin.locator(`#client-${robin} a:has-text("Remove")`).click();
+  await expect(admin).toHaveURL(new RegExp(`/admin/clients/${robin}/remove`));
+  await expectNoSidewaysScroll(admin);
+  const form = admin.locator('[data-remove-client]');
+  await form.locator('select[name=moveTo]').selectOption(ids.other);
+  await form.locator('input[name=confirm]').fill('wrong name');
+  await form.locator('button:has-text("Delete client")').click();
+  await expect(alert(admin)).toContainText('Type the client’s name');
+
+  await form.locator('select[name=moveTo]').selectOption(ids.other);
+  await form.locator('input[name=confirm]').fill(REMOVABLE.name);
+  await form.locator('button:has-text("Delete client")').click();
+  await expect(admin).toHaveURL(/\/admin\/clients\?removed=deleted/);
+  await expect(notice(admin)).toContainText(`${REMOVABLE.name} was deleted`);
+  expect(sql(`select id from user where id='${robin}'`)).toHaveLength(0);
+  expect(sql<{ client_id: string }>(`select client_id from project where id='${project}'`)[0].client_id).toBe(ids.other);
+});
+
+test('a client with invoices is archived instead: sign-in off, hidden, restorable', async ({ browser }) => {
+  await createClient(ARCHIVABLE);
+  const sam = sql<{ id: string }>(`select id from user where email='${ARCHIVABLE.email}'`)[0].id;
+  const project = await newProject(sam, 'Sam shop', ['Set up products']);
+  // A one-off invoice for Sam.
+  await admin.goto('/admin/invoices');
+  await admin.selectOption('#new-invoice select[name=clientId]', sam);
+  await admin.locator('#new-invoice button[type=submit]').click();
+  await admin.waitForURL(/created=/);
+  // A project with an invoice stays with the client.
+  const kept = await newProject(sam, 'Sam retainer');
+  sql(`update invoice set project_id='${kept}' where client_id='${sam}'`);
+
+  await admin.goto(`/admin/clients/${sam}/remove`);
+  const form = admin.locator('[data-remove-client]');
+  await expect(form).toContainText('Archive this client');
+  await expect(form.locator('button:has-text("Delete client")')).toHaveCount(0);
+  await expect(admin.locator('main')).toContainText('stays with Sam Archived');
+  await form.locator('select[name=moveTo]').selectOption(ids.other);
+  await form.locator('button:has-text("Archive Sam Archived")').click();
+  await expect(notice(admin)).toContainText('is archived');
+
+  const row = sql<{ banned: number; archived_at: number | null }>(`select banned, archived_at from user where id='${sam}'`)[0];
+  expect(row.banned).toBe(1);
+  expect(row.archived_at).not.toBeNull();
+  expect(sql<{ client_id: string }>(`select client_id from project where id='${project}'`)[0].client_id).toBe(ids.other);
+  expect(sql<{ client_id: string; status: string }>(`select client_id, status from project where id='${kept}'`)[0]).toEqual({ client_id: sam, status: 'archived' });
+  expect(sql(`select id from invoice where client_id='${sam}'`)).toHaveLength(1);
+
+  await expect(admin.locator(`#client-${sam}`)).toHaveCount(0);
+  await admin.click('a:has-text("Archived (1)")');
+  await expect(admin.locator(`#client-${sam}`)).toContainText('Archived');
+
+  const page = await (await browser.newContext()).newPage();
+  await signIn(page, ARCHIVABLE);
+  await expect(page).toHaveURL(/\/login/);
+
+  await admin.locator(`#client-${sam} button:has-text("Restore")`).click();
+  await expect(notice(admin)).toContainText('restored');
+  await signIn(page, ARCHIVABLE);
+  await expect(page).toHaveURL(/\/app$/);
+  await page.context().close();
+});
+
 test('main screens fit a 375px phone without sideways scrolling', async () => {
   for (const path of ['/app', '/app/projects', `/app/projects/${ids.project}`, `/app/tasks/${ids.task}`, '/app/invoices', `/app/invoices/${ids.invoice}`]) {
     await client.goto(path);

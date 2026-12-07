@@ -1,6 +1,6 @@
 ---
 /** Admin home: a quick summary and shortcuts. */
-import { and, eq, sql, type SQL } from 'drizzle-orm';
+import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
 import AppLayout from '../../layouts/AppLayout.astro';
 import Card from '../../components/ui/Card.astro';
 import Button from '../../components/ui/Button.astro';
@@ -21,8 +21,8 @@ const db = getDb();
 const count = (where: SQL | undefined) =>
   db.select({ n: sql<number>`count(*)` }).from(schema.user).where(where).get().then((r) => r?.n ?? 0);
 const [clients, disabled, activeProjects] = await Promise.all([
-  count(eq(schema.user.role, ROLES.client)),
-  count(and(eq(schema.user.role, ROLES.client), eq(schema.user.banned, true))),
+  count(and(eq(schema.user.role, ROLES.client), isNull(schema.user.archivedAt))),
+  count(and(eq(schema.user.role, ROLES.client), eq(schema.user.banned, true), isNull(schema.user.archivedAt))),
   db.select({ n: sql<number>`count(*)` }).from(schema.project).where(eq(schema.project.status, 'active')).get().then((r) => r?.n ?? 0),
 ]);
 const owed = await outstanding();

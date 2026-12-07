@@ -33,6 +33,9 @@ import {
   unbilledEntries,
   updateLine,
   voidInvoice,
+  archiveInvoice,
+  canArchive,
+  unarchiveInvoice,
 } from '../../../lib/invoices';
 import { getDb, schema } from '../../../db';
 import { emailEnabled, inBackground } from '../../../lib/email';
@@ -199,6 +202,17 @@ if (Astro.request.method === 'POST') {
       await log('invoice.voided', `Voided ${label}`);
       notice = 'voided';
     }
+  } else if (intent === 'archive') {
+    if (!canArchive(inv)) error = 'Only paid or void invoices can be archived.';
+    else {
+      await archiveInvoice(inv);
+      await log('invoice.archived', `Archived ${label}`);
+      notice = 'archived';
+    }
+  } else if (intent === 'unarchive') {
+    await unarchiveInvoice(inv);
+    await log('invoice.unarchived', `Took ${label} out of the archive`);
+    notice = 'unarchived';
   } else error = 'Unknown action.';
 
   if (!error) return Astro.redirect(`${here}${notice ? `?notice=${notice}` : ''}${anchor ? `#${anchor}` : ''}`, 303);
@@ -237,6 +251,8 @@ const notice =
           'sent-emailed': 'Invoice sent. Your client can see it in their portal, and we’re emailing them a link to it.',
           paid: 'Marked as paid.',
           emailed: 'We’re emailing your client a link to this invoice. It’ll show in the history below once it’s gone.',
+          archived: 'Archived. It’s hidden from the invoice lists (yours and the client’s) but still counts in your totals. Find it under the Archived filter.',
+          unarchived: 'Back in the invoice lists.',
           voided: 'Invoice voided. Its work is unbilled again and can go on a new invoice.',
         } as Record<string, string>)[n];
 
@@ -328,8 +344,16 @@ const small = 'h-9 rounded-xl bg-canvas px-3 text-sm ring-1 ring-line outline-no
           </p>
         )}
 
-        <div class="mt-5 border-t border-line pt-4">
+        {current.archivedAt && <p class="mt-3 rounded-xl bg-canvas px-3 py-2 text-xs text-muted ring-1 ring-line" data-archived-note>Archived {formatWhen(current.archivedAt)}. Hidden from lists, still counted in totals.</p>}
+
+        <div class="mt-5 space-y-1 border-t border-line pt-4">
           <Button variant="ghost" size="sm" class="w-full" onclick="window.print()">Print or save as PDF</Button>
+          {canArchive(current) && (
+            <form method="post">
+              <input type="hidden" name="intent" value={current.archivedAt ? 'unarchive' : 'archive'} />
+              <Button type="submit" variant="ghost" size="sm" class="w-full">{current.archivedAt ? 'Unarchive' : 'Archive'}</Button>
+            </form>
+          )}
         </div>
       </Card>
 

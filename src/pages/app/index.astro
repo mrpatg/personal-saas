@@ -16,7 +16,7 @@ const projects = await clientProjects(user.id);
 const active = projects.filter((p) => p.status === 'active');
 const openTasks = openTaskCount(active);
 const [invoices, owed] = await Promise.all([
-  listInvoices({ clientId: user.id, statuses: CLIENT_INVOICE_STATUSES }),
+  listInvoices({ clientId: user.id, statuses: CLIENT_INVOICE_STATUSES, archived: false }),
   outstanding(user.id),
 ]);
 const recentInvoices = invoices.slice(0, 3);

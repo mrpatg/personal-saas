@@ -41,6 +41,12 @@ export const user = sqliteTable('user', {
   banned: integer('banned', { mode: 'boolean' }).notNull().default(false),
   banReason: text('ban_reason'),
   banExpires: integer('ban_expires', { mode: 'timestamp_ms' }),
+  /**
+   * Set when an admin archives a client who has invoices (instead of deleting
+   * them): sign-in is disabled (banned) and they're hidden from client lists,
+   * but their invoices and history stay. Not a Better Auth field.
+   */
+  archivedAt: integer('archived_at', { mode: 'timestamp_ms' }),
   ...timestamps,
 });
 
@@ -261,6 +267,8 @@ export const invoice = sqliteTable(
     stripeCheckoutSessionId: text('stripe_checkout_session_id'),
     stripePaymentIntentId: text('stripe_payment_intent_id'),
     voidedAt: integer('voided_at', { mode: 'timestamp_ms' }),
+    /** Set when a paid or void invoice is archived: hidden from default lists, still findable and counted in totals. */
+    archivedAt: integer('archived_at', { mode: 'timestamp_ms' }),
     ...timestamps,
   },
   (t) => [
