@@ -320,6 +320,12 @@ If any file in `migrations/` hasn't been applied, it returns 503 with
   un-pulled copy rolls the live site back. `ALLOW_ANY_DEPLOY=1` overrides.
   If the live site ever looks old, compare `/health`'s `version` with `main`,
   then check Worker → Deployments in Cloudflare for what was deployed last.
+  A `/health` with no `version` at all means a build from before this check
+  (e.g. an old preview branch's upload) went live. Preview builds upload
+  versions of the same Worker, and anything that deploys "the latest version"
+  instead of a build (a secret or variable change in the dashboard, a
+  rollback, "Deploy" on a version) can pick one of those. To fix it, retry
+  the latest `main` build (Worker → Deployments/Builds), or merge to `main`.
 - Secrets: `BETTER_AUTH_SECRET`, `RESEND_API_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `ANTHROPIC_API_KEY` (set with `npx wrangler secret put`). Vars:
   `AUTH_HOSTS` in `wrangler.jsonc` lists custom domains; localhost and
   `*.workers.dev` are always allowed. `PRIMARY_HOST` is the main domain:
