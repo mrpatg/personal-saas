@@ -4,7 +4,7 @@
  * directly, so work entries always stay in step with the invoices that
  * claim them (an entry is billed by at most one non-void invoice).
  */
-import { and, asc, desc, eq, gte, inArray, isNull, lte, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, like, lt, lte, or, sql, type SQL } from 'drizzle-orm';
 import type { Tone } from '../components/ui/tones';
 import { getDb, schema } from '../db';
 import { site } from '../config/site';
@@ -306,7 +306,7 @@ export async function markPaid(inv: Invoice, paidDate: string) {
 }
 
 export async function markUnpaid(inv: Invoice) {
-  await getDb().update(schema.invoice).set({ status: 'sent', paidDate: null, paidVia: null }).where(eq(schema.invoice.id, inv.id)).run();
+  await getDb().update(schema.invoice).set({ status: 'sent', paidDate: null, paidVia: null, archivedAt: null }).where(eq(schema.invoice.id, inv.id)).run();
 }
 
 /** Cancels a sent invoice. Its number stays used; its work becomes unbilled again. */
@@ -317,6 +317,47 @@ export async function voidInvoice(inv: Invoice) {
     db.update(schema.workEntry).set({ invoiceId: null, invoiceLineId: null }).where(eq(schema.workEntry.invoiceId, inv.id)),
     db.update(schema.invoice).set({ status: 'void', voidedAt: new Date() }).where(eq(schema.invoice.id, inv.id)),
   ]);
+}
+
+/* ---------- Archive ---------- */
+
+/** Only finished invoices (paid or void) can be archived. */
+export const canArchive = (inv: Pick<Invoice, 'status'>) => inv.status === 'paid' || inv.status === 'void';
+
+/** Hides a paid or void invoice from the default lists. It still counts in money totals and opens by link. */
+export async function archiveInvoice(inv: Invoice) {
+  if (!canArchive(inv)) throw new Error('Only paid or void invoices can be archived.');
+  await getDb().update(schema.invoice).set({ archivedAt: new Date() }).where(and(eq(schema.invoice.id, inv.id), isNull(schema.invoice.archivedAt))).run();
+}
+
+export async function unarchiveInvoice(inv: Invoice) {
+  await getDb().update(schema.invoice).set({ archivedAt: null }).where(eq(schema.invoice.id, inv.id)).run();
+}
+
+/** Paid and void invoices issued before `before` (YYYY-MM-DD) that aren't archived yet. */
+export function oldFinishedInvoices(before: string) {
+  const i = schema.invoice;
+  return getDb()
+    .select({ id: i.id, number: i.number, clientId: i.clientId })
+    .from(i)
+    .where(and(inArray(i.status, ['paid', 'void']), isNull(i.archivedAt), lt(i.issueDate, before)))
+    .all();
+}
+
+/** Archives every paid or void invoice issued before `before`. Returns how many. */
+export async function archiveOldInvoices(before: string): Promise<number> {
+  const rows = await oldFinishedInvoices(before);
+  if (rows.length) {
+    await getDb().update(schema.invoice).set({ archivedAt: new Date() }).where(inArray(schema.invoice.id, rows.map((r) => r.id))).run();
+  }
+  return rows.length;
+}
+
+/** The date `months` months before `today` (YYYY-MM-DD). */
+export function monthsAgo(months: number, today = todayISO()): string {
+  const d = new Date(`${today}T00:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() - months);
+  return d.toISOString().slice(0, 10);
 }
 
 /* ---------- Queries ---------- */
@@ -331,8 +372,34 @@ export function invoiceLines(invoiceId: string) {
 }
 
 /** Invoices with client and project names, newest first. */
-export function listInvoices(filter: { clientId?: string; projectId?: string; statuses?: InvoiceStatus[] } = {}) {
+export function listInvoices(
+  filter: {
+    clientId?: string;
+    projectId?: string;
+    statuses?: InvoiceStatus[];
+    /** true = only archived, false = only not archived, undefined = both. */
+    archived?: boolean;
+    /** Matches the invoice number, title, client name/company/email or project name. */
+    search?: string;
+  } = {},
+) {
   const where: SQL[] = [];
+  if (filter.archived === true) where.push(isNotNull(schema.invoice.archivedAt));
+  if (filter.archived === false) where.push(isNull(schema.invoice.archivedAt));
+  const term = filter.search?.trim().toLowerCase();
+  if (term) {
+    const pattern = `%${term.replace(/[%_\\]/g, '')}%`;
+    const digits = term.replace(/\D/g, '');
+    const conditions = [
+      like(sql`lower(coalesce(${schema.invoice.title}, ''))`, pattern),
+      like(sql`lower(${schema.user.name})`, pattern),
+      like(sql`lower(coalesce(${schema.user.company}, ''))`, pattern),
+      like(sql`lower(${schema.user.email})`, pattern),
+      like(sql`lower(coalesce(${schema.project.name}, ''))`, pattern),
+    ];
+    if (digits) conditions.push(like(sql`cast(${schema.invoice.number} as text)`, `%${digits}%`));
+    where.push(or(...conditions)!);
+  }
   if (filter.clientId) where.push(eq(schema.invoice.clientId, filter.clientId));
   if (filter.projectId) where.push(eq(schema.invoice.projectId, filter.projectId));
   if (filter.statuses) where.push(inArray(schema.invoice.status, filter.statuses));

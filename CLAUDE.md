@@ -39,6 +39,7 @@ src/
   lib/notify.ts       # notification emails: invoice sent, task comments, payment received
   lib/milestones.ts   # milestones (add/edit/done/delete via handleMilestoneForm) and the admin calendar's items and month grid
   lib/client-notes.ts # private per-client notes (admin only)
+  lib/removal.ts      # safe deletion: deleteProject() (moves unfinished tasks), removeClient() (moves projects, deletes or archives), restoreClient()
   lib/reset.ts        # "Start fresh": deletes all client data and the activity log, keeping admins
   lib/canonical.ts    # redirect from other custom domains to PRIMARY_HOST
   lib/seo.ts          # structured data (ProfessionalService) for the home page, private paths for robots.txt
@@ -140,6 +141,22 @@ drizzle.config.ts     # drizzle-kit config
   records that a note changed but not its text.
 - Invoiced entries can't be deleted; tasks with entries can't be deleted (FK
   is `restrict`); projects with entries or invoices must be archived instead.
+- **Safe deletion and archiving** (`src/lib/removal.ts`). Deleting a project
+  first moves its unfinished tasks (with comments, work and the milestones
+  tied to them) to another open project; it's refused if the project has
+  invoices or its finished tasks have time logged. Archived projects are
+  hidden on `/admin/projects` until "Show archived". Removing a client
+  (`/admin/clients/[id]/remove`) moves their projects to another client;
+  projects with invoices stay with them. A client with no invoices is deleted
+  (their comments and notes go with them); a client with invoices can only be
+  **archived** (`user.archived_at` set, banned, signed out, their remaining
+  projects archived), shown under "Archived" on `/admin/clients` and
+  restorable. Invoices are never deleted (drafts aside): paid or void ones
+  can be archived (`invoice.archived_at`) one by one or in bulk ("older than
+  6 months"). Archived invoices leave the default admin list and the client's
+  lists but still open by link, appear under the Archived filter, in search
+  (`?q=`) and per-client views (`?client=`), and still count in money totals.
+  Marking an archived paid invoice unpaid unarchives it.
 - **Email** (Resend, `src/lib/email.ts`). Needs the `RESEND_API_KEY` secret
   and the sending domain verified in Resend; without the key, emails are
   logged and skipped and the UI falls back (admins see temporary passwords,

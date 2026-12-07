@@ -28,6 +28,9 @@ import {
   todayISO,
   unbilledByProject,
   type InvoiceDisplayStatus,
+  archiveOldInvoices,
+  monthsAgo,
+  oldFinishedInvoices,
 } from '../../../lib/invoices';
 import { getDb, schema } from '../../../db';
 import Avatar from '../../../components/ui/Avatar.astro';
@@ -41,8 +44,18 @@ const unbilled = await unbilledByProject();
 let error = '';
 let draft = { projectId: Astro.url.searchParams.get('project') ?? '', clientId: '', title: '', workThrough: todayISO() };
 
+/** Paid and void invoices older than this many months can be archived in one go. */
+const ARCHIVE_AFTER_MONTHS = 6;
+
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
+  if (field(form, 'intent') === 'archive-old') {
+    const count = await archiveOldInvoices(monthsAgo(ARCHIVE_AFTER_MONTHS));
+    if (count) {
+      await logActivity(admin, { action: 'invoice.archived', subjectType: 'invoice', summary: `Archived ${count} paid or void invoice${count === 1 ? '' : 's'} older than ${ARCHIVE_AFTER_MONTHS} months` }, Astro.request);
+    }
+    return Astro.redirect(`/admin/invoices?archived_count=${count}`, 303);
+  }
   draft = { projectId: field(form, 'projectId'), clientId: field(form, 'clientId'), title: field(form, 'title'), workThrough: field(form, 'workThrough') };
   const project = draft.projectId ? projects.find((p) => p.id === draft.projectId) : undefined;
   const clientId = project ? project.clientId : draft.clientId;
@@ -70,14 +83,28 @@ const filters: { key: string; label: string }[] = [
   { key: 'open', label: 'Due' },
   { key: 'paid', label: 'Paid' },
   { key: 'void', label: 'Void' },
+  { key: 'archived', label: 'Archived' },
 ];
 const filter = Astro.url.searchParams.get('status') ?? '';
+const search = (Astro.url.searchParams.get('q') ?? '').trim().slice(0, 100);
+const clientParam = Astro.url.searchParams.get('client') || undefined;
 const today = todayISO();
-const rows = (await listInvoices()).filter(({ invoice: inv }) => {
+// Archived invoices only show under the Archived filter, or when searching or looking at one client.
+const rows = (
+  await listInvoices({
+    search: search || undefined,
+    clientId: clientParam,
+    archived: filter === 'archived' ? true : search || clientParam ? undefined : false,
+  })
+).filter(({ invoice: inv }) => {
   const s: InvoiceDisplayStatus = displayStatus(inv, today);
   if (filter === 'open') return s === 'sent' || s === 'overdue';
+  if (filter === 'archived') return true;
   return filter ? inv.status === filter : true;
 });
+const archivable = (await oldFinishedInvoices(monthsAgo(ARCHIVE_AFTER_MONTHS))).length;
+const archivedCountParam = Astro.url.searchParams.get('archived_count');
+const filteredClientName = clientParam ? (await getDb().select({ name: schema.user.name }).from(schema.user).where(eq(schema.user.id, clientParam)).get())?.name : undefined;
 const owed = await outstanding();
 const periodParam = Astro.url.searchParams.get('period') ?? 'month';
 const period = isMoneyPeriod(periodParam) ? periodParam : 'month';
@@ -85,6 +112,7 @@ const [money, payments] = await Promise.all([moneySummary(period), recentPayment
 /** Keeps the status filter when switching period, and vice versa. */
 const linkWith = (changes: Record<string, string>) => {
   const q = new URLSearchParams(Astro.url.searchParams);
+  q.delete('archived_count');
   for (const [k, v] of Object.entries(changes)) v ? q.set(k, v) : q.delete(k);
   const s = q.toString();
   return `/admin/invoices${s ? `?${s}` : ''}`;
@@ -173,19 +201,38 @@ const clientLabel = (c: { name: string; company: string | null }) => (c.company 
     )}
   </section>
 
-  <nav class="mt-10 flex flex-wrap gap-2" aria-label="Filter invoices">
-    {filters.map((f) => (
-      <a
-        href={linkWith({ status: f.key })}
-        aria-current={filter === f.key ? 'page' : undefined}
-        class={`rounded-lg px-4 py-1.5 text-sm transition ${filter === f.key ? 'bg-primary text-primary-foreground' : 'text-muted ring-1 ring-line hover:text-ink'}`}
-      >{f.label}</a>
-    ))}
-  </nav>
+  <div class="mt-10 flex flex-wrap items-center justify-between gap-3">
+    <nav class="flex flex-wrap gap-2" aria-label="Filter invoices">
+      {filters.map((f) => (
+        <a
+          href={linkWith({ status: f.key })}
+          aria-current={filter === f.key ? 'page' : undefined}
+          class={`rounded-lg px-4 py-1.5 text-sm transition ${filter === f.key ? 'bg-primary text-primary-foreground' : 'text-muted ring-1 ring-line hover:text-ink'}`}
+        >{f.label}</a>
+      ))}
+    </nav>
+    <form method="get" role="search" class="flex w-full gap-2 sm:w-auto">
+      {filter && <input type="hidden" name="status" value={filter} />}
+      {clientParam && <input type="hidden" name="client" value={clientParam} />}
+      <input type="search" name="q" value={search} placeholder="Search number, client, project" aria-label="Search invoices" class="h-9 min-w-0 flex-1 rounded-lg bg-canvas px-3 text-sm ring-1 ring-line outline-none focus:ring-2 focus:ring-primary sm:w-64" />
+      <Button type="submit" size="sm" variant="secondary">Search</Button>
+    </form>
+  </div>
+  {(search || filteredClientName) && (
+    <p class="mt-3 text-sm text-muted">
+      {filteredClientName ? `${filteredClientName}’s invoices` : 'Results'}{search ? ` matching “${search}”` : ''}, archived ones included.
+      <a href={linkWith({ q: '', client: '' })} class="text-primary hover:underline">Clear</a>
+    </p>
+  )}
+  {archivedCountParam != null && (
+    <p role="status" class="mt-3 rounded-2xl bg-primary-soft px-4 py-3 text-sm text-primary">
+      {archivedCountParam === '0' ? 'Nothing to archive.' : `Archived ${archivedCountParam} invoice${archivedCountParam === '1' ? '' : 's'}. They're under the Archived filter and still count in your totals.`}
+    </p>
+  )}
 
   <section class="mt-5">
     {rows.length === 0 ? (
-      <Card><p class="text-muted">No invoices here yet.</p></Card>
+      <Card><p class="text-muted">{search ? 'No invoices match that search.' : filter === 'archived' ? 'No archived invoices. Paid and void invoices can be archived from their page.' : 'No invoices here yet.'}</p></Card>
     ) : (
       <Card padded={false} class="overflow-hidden">
         <ul class="divide-y divide-line">
@@ -201,6 +248,7 @@ const clientLabel = (c: { name: string; company: string | null }) => (c.company 
                     </p>
                   </div>
                   <div class="flex shrink-0 items-center gap-3">
+                    {inv.archivedAt && <span class="hidden text-xs text-muted sm:inline">Archived</span>}
                     <span class="hidden sm:inline"><StatusBadge tone={s.tone}>{s.label}</StatusBadge></span>
                     <span class={`font-medium tabular-nums ${inv.status === 'void' ? 'text-muted line-through' : ''}`}>{formatMoney(inv.totalCents)}</span>
                   </div>
@@ -212,6 +260,14 @@ const clientLabel = (c: { name: string; company: string | null }) => (c.company 
       </Card>
     )}
   </section>
+
+  {archivable > 0 && filter !== 'archived' && (
+    <form method="post" class="mt-4 flex flex-wrap items-center gap-3 px-1 text-sm text-muted" data-archive-old>
+      <input type="hidden" name="intent" value="archive-old" />
+      <span>{archivable} paid or void invoice{archivable === 1 ? ' is' : 's are'} older than {ARCHIVE_AFTER_MONTHS} months.</span>
+      <Button type="submit" size="sm" variant="ghost">Archive {archivable === 1 ? 'it' : 'them'}</Button>
+    </form>
+  )}
 
   <section id="new-invoice" class="mt-12 scroll-mt-24">
     <Card class="max-w-2xl">

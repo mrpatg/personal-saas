@@ -36,7 +36,6 @@ import {
   formatHours,
   formatMoney,
   parseMoney,
-  projectEntryCount,
   sumTotals,
   totalsByTask,
 } from '../../../lib/work';
@@ -49,6 +48,7 @@ import { logActivity } from '../../../lib/activity';
 import MilestoneSection from '../../../components/MilestoneSection.astro';
 import { milestonesFor } from '../../../lib/milestones';
 import { clientNoteCount } from '../../../lib/client-notes';
+import { RemovalError, deleteProject, taskDestinations } from '../../../lib/removal';
 
 const admin = Astro.locals.user!; // guaranteed by src/middleware.ts
 const db = getDb();
@@ -116,13 +116,19 @@ if (Astro.request.method === 'POST') {
     }
   } else if (intent === 'delete-project') {
     if (field(form, 'confirm') !== project.name) error = 'Type the project name exactly to delete it.';
-    else if ((await listInvoices({ projectId: id })).length) error = 'This project has invoices, so it can’t be deleted. Set its status to Archived instead.';
-    else if (await projectEntryCount(id)) error = 'This project has time or costs logged, so it can’t be deleted. Set its status to Archived instead.';
     else {
-      // Tasks are removed with it (ON DELETE CASCADE).
-      await db.delete(schema.project).where(eq(schema.project.id, id)).run();
-      await log('project.deleted', `Deleted project “${project.name}”`);
-      return Astro.redirect('/admin/projects', 303);
+      try {
+        const { moved, target } = await deleteProject(project, field(form, 'moveTo') || null);
+        await log('project.deleted', `Deleted project “${project.name}”${target ? ` and moved ${moved} unfinished task${moved === 1 ? '' : 's'} to “${target.name}”` : ''}`);
+        if (target) {
+          await logActivity(admin, { action: 'task.moved', subjectType: 'project', subjectId: target.id, clientId: target.clientId, summary: `Moved ${moved} unfinished task${moved === 1 ? '' : 's'} from deleted project “${project.name}” to “${target.name}”` }, Astro.request);
+          return Astro.redirect(`/admin/projects/${target.id}?notice=tasks-moved`, 303);
+        }
+        return Astro.redirect('/admin/projects', 303);
+      } catch (err) {
+        if (!(err instanceof RemovalError)) throw err;
+        error = err.message;
+      }
     }
   } else if (intent === 'add-task') {
     const title = field(form, 'title');
@@ -181,6 +187,8 @@ const [work, comments] = await Promise.all([totalsByTask(taskIds), commentCounts
 const totals = sumTotals(work.values());
 const projectInvoices = await listInvoices({ projectId: id });
 const [milestones, noteCount] = await Promise.all([milestonesFor({ projectId: id }), clientNoteCount(current.clientId)]);
+const openTasks = tasks.filter((t) => t.status !== 'done');
+const destinations = openTasks.length && !projectInvoices.length ? await taskDestinations(id) : [];
 const milestoneTargets = [
   { value: `project:${id}`, label: 'The whole project' },
   ...tasks.map((t) => ({ value: `task:${t.id}`, label: `Task: ${t.title}` })),
@@ -188,6 +196,7 @@ const milestoneTargets = [
 const notice = {
   'project-saved': 'Project details saved.',
   created: 'Project created. Add its first tasks below.',
+  'tasks-moved': 'The unfinished tasks from the deleted project were moved here, at the end of the list.',
 }[Astro.url.searchParams.get('created') ? 'created' : (Astro.url.searchParams.get('notice') ?? '')];
 
 const smallSelect = 'h-9 rounded-lg bg-canvas px-3 text-sm ring-1 ring-line outline-none focus:ring-2 focus:ring-primary';
@@ -390,17 +399,42 @@ const iconButton =
   <section class="mt-8">
     <details class="max-w-2xl rounded-3xl p-5 ring-1 ring-danger/30 sm:p-7">
       <summary class="cursor-pointer list-none text-sm font-medium text-danger">Delete this project…</summary>
-      <p class="mt-3 text-sm text-muted">
-        This permanently removes the project, its {tasks.length} tasks and their comments. Projects with time or costs logged can't be deleted. To hide it from the client but keep the history, set its status to Archived instead.
-      </p>
-      <form method="post" class="mt-4 flex flex-wrap items-end gap-2">
-        <input type="hidden" name="intent" value="delete-project" />
-        <label class="block min-w-0 flex-1 text-sm">
-          <span class="text-muted">Type <span class="font-medium text-ink">{current.name}</span> to confirm</span>
-          <input name="confirm" required autocomplete="off" class={inputClass} />
-        </label>
-        <button type="submit" class="h-11 rounded-xl bg-danger px-5 text-[15px] font-medium text-canvas transition hover:brightness-110">Delete project</button>
-      </form>
+      {projectInvoices.length > 0 ? (
+        <p class="mt-3 text-sm text-muted">
+          This project has invoices, so it can't be deleted: they're the record of what was billed. Set its status to <span class="font-medium text-ink">Archived</span> instead. It's hidden from the client and from your project list, and stays findable under “Show archived”.
+        </p>
+      ) : (
+        <>
+          <p class="mt-3 text-sm text-muted">
+            This permanently removes the project{tasks.length - openTasks.length > 0 ? `, its ${tasks.length - openTasks.length} finished task${tasks.length - openTasks.length === 1 ? '' : 's'}` : ''} and their comments.
+            {openTasks.length > 0 && <> Its <span class="font-medium text-ink">{openTasks.length} unfinished task{openTasks.length === 1 ? '' : 's'}</span> must move to another project first (with their comments, time and milestones).</>}
+            {' '}To keep everything instead, set its status to Archived.
+          </p>
+          <form method="post" class="mt-4 grid gap-3" data-delete-project>
+            <input type="hidden" name="intent" value="delete-project" />
+            {openTasks.length > 0 && (
+              destinations.length ? (
+                <label class="block text-sm">
+                  <span class="text-muted">Move unfinished tasks to</span>
+                  <select name="moveTo" required class={selectClass}>
+                    <option value="" disabled selected>Choose a project</option>
+                    {destinations.map((d) => <option value={d.id}>{d.name} · {d.clientName}</option>)}
+                  </select>
+                </label>
+              ) : (
+                <p class="rounded-2xl bg-warning/10 px-4 py-3 text-sm text-warning">There's no other open project to move the unfinished tasks to. Create one first, mark the tasks done, or archive this project.</p>
+              )
+            )}
+            <div class="flex flex-wrap items-end gap-2">
+              <label class="block min-w-0 flex-1 text-sm">
+                <span class="text-muted">Type <span class="font-medium text-ink">{current.name}</span> to confirm</span>
+                <input name="confirm" required autocomplete="off" class={inputClass} />
+              </label>
+              <button type="submit" class="h-11 rounded-xl bg-danger px-5 text-[15px] font-medium text-canvas transition hover:brightness-110">{openTasks.length ? 'Move tasks and delete' : 'Delete project'}</button>
+            </div>
+          </form>
+        </>
+      )}
     </details>
   </section>
 </AppLayout>

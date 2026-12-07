@@ -54,7 +54,17 @@ if (Astro.request.method === 'POST') {
   Astro.response.status = 400;
 }
 
-const projects = await allProjects(clientFilter);
+const everyProject = await allProjects(clientFilter);
+// Archived projects are tucked away unless asked for (?archived=1).
+const showArchived = Astro.url.searchParams.get('archived') === '1';
+const archivedCount = everyProject.filter((p) => p.status === 'archived').length;
+const projects = showArchived ? everyProject : everyProject.filter((p) => p.status !== 'archived');
+const archivedLink = (on: boolean) => {
+  const q = new URLSearchParams(Astro.url.searchParams);
+  on ? q.set('archived', '1') : q.delete('archived');
+  const str = q.toString();
+  return `/admin/projects${str ? `?${str}` : ''}`;
+};
 const filteredClient = clientFilter ? clients.find((c) => c.id === clientFilter) : undefined;
 const clientLabel = (c: { name: string; company: string | null }) => (c.company ? `${c.name} (${c.company})` : c.name);
 ---
@@ -79,15 +89,24 @@ const clientLabel = (c: { name: string; company: string | null }) => (c.company 
           {clients.map((c) => <option value={c.id} selected={c.id === clientFilter}>{clientLabel(c)}</option>)}
         </select>
       </label>
+      {showArchived && <input type="hidden" name="archived" value="1" />}
       <noscript><Button type="submit" variant="secondary">Filter</Button></noscript>
     </form>
+  )}
+
+  {(archivedCount > 0 || showArchived) && (
+    <p class="mt-4 text-sm">
+      {showArchived
+        ? <a href={archivedLink(false)} class="text-primary hover:underline">Hide archived projects</a>
+        : <a href={archivedLink(true)} class="text-primary hover:underline">Show archived ({archivedCount})</a>}
+    </p>
   )}
 
   <section class="mt-6">
     {projects.length === 0 ? (
       <Card>
         <p class="text-muted">
-          {filteredClient ? `No projects for ${filteredClient.name} yet.` : 'No projects yet.'}{' '}
+          {archivedCount > 0 ? 'No open projects here.' : filteredClient ? `No projects for ${filteredClient.name} yet.` : 'No projects yet.'}{' '}
           {clients.length === 0 ? <>Add a client on the <a href="/admin/clients" class="text-primary hover:underline">Clients</a> page first.</> : 'Start one below.'}
         </p>
       </Card>
