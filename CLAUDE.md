@@ -42,6 +42,7 @@ src/
   lib/removal.ts      # safe deletion: deleteProject() (moves unfinished tasks), removeClient() (moves projects, deletes or archives), restoreClient()
   lib/reset.ts        # "Start fresh": deletes all client data and the activity log, keeping admins
   lib/canonical.ts    # redirect from other custom domains to PRIMARY_HOST
+  lib/main-site.ts    # portal-only mode (MAIN_SITE_URL): marketing pages forward to a separate main site
   lib/seo.ts          # structured data (ProfessionalService) for the home page, private paths for robots.txt
   lib/contact.ts      # public contact form: validation, honeypot, per-IP limit, email to the admin, activity log
   lib/activity.ts     # activity log: logActivity() (never throws), recentActivity(), subjectActivity()
@@ -350,6 +351,14 @@ If any file in `migrations/` hasn't been applied, it returns 503 with
   same path (`src/lib/canonical.ts`, run first in the middleware); posts such
   as webhooks are never redirected. Leave it empty to turn this off. Keep old
   domains attached to the Worker so links already sent keep working.
+  `MAIN_SITE_URL` turns on **portal-only mode** (`src/lib/main-site.ts`) for
+  when the public site lives elsewhere: `/` goes to sign-in, `/work`,
+  `/services` and `/buy` forward to the same path there, public links point
+  there, and `/privacy`, `/terms`, `/thanks` and the portal stay here.
+  Requests on the main site's own host are left alone and never sent to
+  `PRIMARY_HOST`. Empty (the default) serves the marketing pages here. The
+  step-by-step move to `portal.patrickgodbey.com` is in
+  `docs/portal-subdomain-move.md`.
 - Astro sessions are disabled (`session: false` in astro.config.mjs) because
   the adapter's auto-provisioned `SESSION` KV binding breaks preview
   (non-`main`) builds. Auth keeps its own sessions in D1.

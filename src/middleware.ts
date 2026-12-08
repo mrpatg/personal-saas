@@ -3,6 +3,7 @@ import { defineMiddleware } from 'astro:middleware';
 import { env } from 'cloudflare:workers';
 import { getAuth, homeFor, ROLES } from './lib/auth';
 import { canonicalRedirect } from './lib/canonical';
+import { mainSiteFor, mainSiteHost, marketingRedirect } from './lib/main-site';
 import { LIMITS, clientIp, isLimited, recordAttempt } from './lib/rate-limit';
 
 /** Path prefixes and who may open them. Anything not listed is public. */
@@ -47,9 +48,17 @@ export const onRequest = defineMiddleware(async (context, next) => secure(await 
 
 async function handle(context: APIContext, next: MiddlewareNext): Promise<Response> {
   const path = context.url.pathname;
-  // Other custom domains (old portal subdomain, www) go to the main one.
-  const canonical = canonicalRedirect(context.url, context.request.method, String(env.PRIMARY_HOST ?? ''), String(env.AUTH_HOSTS ?? '').split(','));
+  // Other custom domains (old portal subdomain, www) go to the main one. In
+  // portal-only mode the main site's own domain is never sent here, so it keeps
+  // serving its pages from this app until its DNS moves (no redirect loop).
+  const mainSite = String(env.MAIN_SITE_URL ?? '');
+  const mainHost = mainSiteHost(mainSite);
+  const customHosts = String(env.AUTH_HOSTS ?? '').split(',').filter((h) => h.trim().toLowerCase() !== mainHost);
+  const canonical = canonicalRedirect(context.url, context.request.method, String(env.PRIMARY_HOST ?? ''), customHosts);
   if (canonical) return context.redirect(canonical, 301);
+  // Portal-only mode (MAIN_SITE_URL set): marketing pages live on the main site.
+  const marketing = marketingRedirect(context.url, context.request.method, mainSite);
+  if (marketing) return context.redirect(marketing.location, marketing.status);
 
   // Auth API handles its own sessions; static/public files need no lookup.
   if (path.startsWith('/api/auth/')) {
@@ -74,6 +83,11 @@ async function handle(context: APIContext, next: MiddlewareNext): Promise<Respon
   }
   context.locals.user = result?.user ?? null;
   context.locals.session = result?.session ?? null;
+
+  // In portal-only mode the portal's front door is sign-in (or your own home).
+  if (path === '/' && (context.request.method === 'GET' || context.request.method === 'HEAD') && mainSiteFor(context.url, mainSite)) {
+    return context.redirect(context.locals.user ? homeFor(context.locals.user) : '/login');
+  }
 
   const area = protectedAreas.find((a) => matches(path, a.prefix));
   if (area) {

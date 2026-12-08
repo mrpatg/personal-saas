@@ -6,7 +6,9 @@
  */
 import PublicLayout from '../layouts/PublicLayout.astro';
 import Button from '../components/ui/Button.astro';
+import { env } from 'cloudflare:workers';
 import { site } from '../config/site';
+import { publicHref } from '../lib/main-site';
 import { getCheckoutSession, stripeEnabled } from '../lib/stripe';
 import { applyOfferSession, bookingUrl, findOffer, notifyPurchase, type Purchase } from '../lib/offers';
 import { inBackground } from '../lib/email';
@@ -62,6 +64,6 @@ const booking = offer?.needsBooking ? bookingUrl() : null;
         <p class="mt-4 text-lg leading-relaxed text-muted">If you’ve just paid, a confirmation email is on its way. Questions? Email <a href={`mailto:${site.contactEmail}`} class="text-primary hover:underline">{site.contactEmail}</a>.</p>
       </div>
     )}
-    <p class="mt-10 text-sm"><a href="/" class="text-primary hover:underline">Back to the home page</a></p>
+    <p class="mt-10 text-sm"><a href={publicHref('/', Astro.url, String(env.MAIN_SITE_URL ?? ''))} class="text-primary hover:underline">Back to the home page</a></p>
   </section>
 </PublicLayout>
