@@ -5,6 +5,7 @@ interface __BaseEnv_Env {
 	DB: D1Database;
 	AUTH_HOSTS: "portal.patrickgodbey.com,patrickgodbey.com,www.patrickgodbey.com";
 	PRIMARY_HOST: "patrickgodbey.com";
+	MAIN_SITE_URL: "";
 	BETTER_AUTH_SECRET: string;
 	STRIPE_SECRET_KEY: string;
 	STRIPE_WEBHOOK_SECRET: string;
@@ -20,7 +21,7 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "AUTH_HOSTS" | "PRIMARY_HOST" | "BETTER_AUTH_SECRET" | "STRIPE_SECRET_KEY" | "STRIPE_WEBHOOK_SECRET" | "RESEND_API_KEY" | "ANTHROPIC_API_KEY" | "ANTHROPIC_BASE_URL">> {}
+	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "AUTH_HOSTS" | "PRIMARY_HOST" | "MAIN_SITE_URL" | "BETTER_AUTH_SECRET" | "STRIPE_SECRET_KEY" | "STRIPE_WEBHOOK_SECRET" | "RESEND_API_KEY" | "ANTHROPIC_API_KEY" | "ANTHROPIC_BASE_URL">> {}
 }
 declare module "*.txt" {
 	const value: string;

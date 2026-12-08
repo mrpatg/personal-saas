@@ -80,6 +80,16 @@ export async function runChecks(origin: string): Promise<Check[]> {
       return { state: 'ok', detail: `${detail} Compare it with the latest commit on main.` };
     }),
 
+    safely('domains', 'Domains', async () => {
+      const primary = String(env.PRIMARY_HOST ?? '').trim();
+      const main = String(env.MAIN_SITE_URL ?? '').trim();
+      const where = primary ? `Main address: ${primary}; other custom domains redirect there.` : 'No PRIMARY_HOST, so every custom domain serves the site as it is.';
+      const pages = main ? ` Portal only: the home page, case studies and services are at ${main}.` : ' The home page, case studies and services are served here.';
+      if (primary && url.hostname !== primary && !url.hostname.endsWith('.workers.dev') && url.hostname !== 'localhost')
+        return { state: 'warn', detail: `${where}${pages} You're viewing this on ${url.hostname}.`, fix: 'Check PRIMARY_HOST in wrangler.jsonc.' };
+      return { state: 'ok', detail: `${where}${pages}` };
+    }),
+
     safely('database', 'Database', async () => {
       const row = await db.select({ n: sql<number>`count(*)` }).from(schema.user).get();
       return { state: 'ok', detail: `Connected. ${row?.n ?? 0} user account${row?.n === 1 ? '' : 's'}.` };

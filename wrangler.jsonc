@@ -11,7 +11,11 @@
     "AUTH_HOSTS": "portal.patrickgodbey.com,patrickgodbey.com,www.patrickgodbey.com",
     // The main domain. Page visits on the other AUTH_HOSTS domains redirect here
     // (src/lib/canonical.ts). Leave empty to serve every domain as-is.
-    "PRIMARY_HOST": "patrickgodbey.com"
+    "PRIMARY_HOST": "patrickgodbey.com",
+    // Portal-only mode: the public site (home page, case studies, services) lives
+    // here instead, e.g. "https://example.com". "/" goes to sign-in and those pages
+    // redirect there (src/lib/main-site.ts). Leave empty to serve them from this app.
+    "MAIN_SITE_URL": ""
   },
   "d1_databases": [
     {

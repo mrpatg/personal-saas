@@ -4,7 +4,9 @@ import BaseLayout from './BaseLayout.astro';
 import Logo from '../components/Logo.astro';
 import Button from '../components/ui/Button.astro';
 import ThemeSwitch from '../components/ThemeSwitch.astro';
+import { env } from 'cloudflare:workers';
 import { site } from '../config/site';
+import { publicHref } from '../lib/main-site';
 
 interface Props {
   title?: string;
@@ -14,6 +16,8 @@ interface Props {
 }
 const props = Astro.props;
 const year = new Date().getFullYear();
+// In portal-only mode (MAIN_SITE_URL), links to the home page and services go to the main site.
+const href = (link: string) => publicHref(link, Astro.url, String(env.MAIN_SITE_URL ?? ''));
 ---
 
 <BaseLayout {...props}>
@@ -24,11 +28,11 @@ const year = new Date().getFullYear();
         <Logo label={site.owner} />
         <nav class="flex items-center gap-1 sm:gap-2">
           {site.nav.map((link) => (
-            <a href={link.href} class="hidden rounded-lg px-4 py-2 text-sm text-muted transition hover:bg-primary-soft hover:text-ink sm:inline-flex">
+            <a href={href(link.href)} class="hidden rounded-lg px-4 py-2 text-sm text-muted transition hover:bg-primary-soft hover:text-ink sm:inline-flex">
               {link.label}
             </a>
           ))}
-          <Button href={site.cta.href} size="sm" class="ml-1">{site.cta.label}</Button>
+          <Button href={href(site.cta.href)} size="sm" class="ml-1">{site.cta.label}</Button>
         </nav>
       </div>
     </header>
@@ -42,7 +46,7 @@ const year = new Date().getFullYear();
         <div class="text-center sm:text-left">
           <p>© {year} {site.owner} · {site.home.contact.area}</p>
           <p class="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 sm:justify-start">
-            {site.offers.length > 0 && <a href="/services" class="transition hover:text-primary">Services & pricing</a>}
+            {site.offers.length > 0 && <a href={href('/services')} class="transition hover:text-primary">Services & pricing</a>}
             <a href="/privacy" class="transition hover:text-primary">Privacy</a>
             <a href="/terms" class="transition hover:text-primary">Terms</a>
           </p>
