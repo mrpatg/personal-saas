@@ -4,7 +4,7 @@
 interface __BaseEnv_Env {
 	DB: D1Database;
 	AUTH_HOSTS: "portal.patrickgodbey.com,patrickgodbey.com,www.patrickgodbey.com";
-	PRIMARY_HOST: "patrickgodbey.com";
+	PRIMARY_HOST: "";
 	MAIN_SITE_URL: "";
 	BETTER_AUTH_SECRET: string;
 	STRIPE_SECRET_KEY: string;
