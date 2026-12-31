@@ -7,7 +7,7 @@ Goal: the client portal lives at **portal.patrickgodbey.com** again, and
 
 - One Worker (`personal-saas`) answers on `portal.patrickgodbey.com`,
   `patrickgodbey.com` and `www.patrickgodbey.com` (`AUTH_HOSTS`).
-- `PRIMARY_HOST` is `patrickgodbey.com`, so page visits on the portal and www
+- Before step 1 of the cutover, `PRIMARY_HOST` is `patrickgodbey.com`, so page visits on the portal and www
   addresses get a 301 to the apex (`src/lib/canonical.ts`).
 - The apex serves both the marketing pages (home, `/work`, `/services`,
   `/buy`, `/privacy`, `/terms`) and the portal (`/login`, `/app`, `/admin`).
@@ -46,66 +46,42 @@ Goal: the client portal lives at **portal.patrickgodbey.com** again, and
    personal-saas → Settings → Domains & Routes, confirm
    `portal.patrickgodbey.com` is attached as a Custom Domain.
 3. **New personal site** is built and ready to take `patrickgodbey.com` and
-   `www` (the separate app-starter work).
+   `www` (the `pgcom` repo).
 4. **Don't touch mail DNS.** When the apex moves, only its web records change;
    keep MX, SPF/DKIM/DMARC and Resend's records for `portal.` as they are.
 
-## Cutover (about 15 minutes, in this order)
+## Cutover (in this order)
 
-1. **Flip the config** (one small PR to `main`, which deploys it):
+The new site is the `pgcom` repo. It has its own `/api/` and `/media/` paths and
+no `/work`, `/services` or `/buy` pages, so those three stay in the portal and
+`MAIN_SITE_URL` stays empty.
 
-   ```jsonc
-   "AUTH_HOSTS": "portal.patrickgodbey.com,patrickgodbey.com,www.patrickgodbey.com",
-   "PRIMARY_HOST": "portal.patrickgodbey.com",
-   "MAIN_SITE_URL": "https://patrickgodbey.com"
-   ```
-
-   Then `npm run cf-typegen`. Result: the portal address is the portal's home;
-   the apex still shows the marketing pages from this Worker; new emails and
-   Stripe links use whichever address the admin is on (use the portal one).
-2. **Forward old portal links on the apex.** Cloudflare → patrickgodbey.com
-   zone → Rules → Redirect Rules → create a rule (it runs before any Worker,
-   so it works no matter what serves the apex):
-   - When: custom filter expression
-     ```
-     (http.host in {"patrickgodbey.com" "www.patrickgodbey.com"}) and
-     (starts_with(http.request.uri.path, "/app") or
-      starts_with(http.request.uri.path, "/admin") or
-      starts_with(http.request.uri.path, "/login") or
-      starts_with(http.request.uri.path, "/logout") or
-      starts_with(http.request.uri.path, "/setup") or
-      starts_with(http.request.uri.path, "/forgot-password") or
-      starts_with(http.request.uri.path, "/reset-password") or
-      starts_with(http.request.uri.path, "/media/") or
-      starts_with(http.request.uri.path, "/thanks") or
-      starts_with(http.request.uri.path, "/api/"))
-     ```
-   - Then: Dynamic redirect, expression
-     `concat("https://portal.patrickgodbey.com", http.request.uri.path)`,
-     status **308** (keeps form posts working), preserve query string on.
-
-   This keeps every invoice link, password/invite link and open Stripe
-   checkout already sent on the apex working.
+1. **Stop the redirect** (one small PR to `main`, which deploys it):
+   `PRIMARY_HOST` and `MAIN_SITE_URL` both empty. The portal address then works
+   by itself and the apex keeps working as before. Don't point `PRIMARY_HOST` at
+   the portal: the apex would send 301s, which browsers cache, and that would
+   hide the new site from past visitors.
+2. **Use the portal address** for admin work from here on, so new emails and
+   Stripe links point at it.
 3. **Hand the apex to the new site.** Remove `patrickgodbey.com` and
-   `www.patrickgodbey.com` from this Worker's Domains & Routes and attach
-   them to the new site. From here the apex is the personal site.
-4. **Check:** `https://portal.patrickgodbey.com/health` shows the latest
-   `main` commit; the Status page (on the portal address) is green for
-   Domains, Sign-in and Stripe webhook; an old link like
-   `https://patrickgodbey.com/app` lands on the portal sign-in;
-   `https://portal.patrickgodbey.com/services` lands on the new site.
+   `www.patrickgodbey.com` from this Worker's Domains & Routes, then deploy
+   `pgcom`, which claims both. Leave `portal.patrickgodbey.com` attached here.
+   The new site forwards old portal links itself
+   (`src/routes/portal-redirects.ts` in `pgcom`), so no Cloudflare Redirect Rule
+   is needed. Don't add one for `/api/` or `/media/`: it would break the new site.
+4. **Check:** `https://portal.patrickgodbey.com/health` shows the latest `main`
+   commit; the Status page (on the portal address) is green for Sign-in and
+   Stripe webhook; `https://patrickgodbey.com/app` lands on the portal sign-in.
 5. **Later (a few weeks):** remove the apex and www from `AUTH_HOSTS`.
 
 ## Things to know
 
 - **Everyone signs in once more.** Sign-in cookies belong to one address, so
   people signed in on the apex are asked to sign in again on the portal.
-- **Paid services.** `/services` and `/buy/<slug>` forward to the new site.
-  If you still want to sell the fixed-price offers, the new site should link
-  its buttons to the portal checkout or carry its own; until then, set
-  `MAIN_SITE_URL` back to empty to keep them in the portal (see below).
-- **Undo.** Set `PRIMARY_HOST` back to `patrickgodbey.com` and
-  `MAIN_SITE_URL` to empty, re-attach the apex to this Worker and delete the
-  Redirect Rule.
+- **Paid services.** `/services` and `/buy/<slug>` stay in the portal. Turning
+  on `MAIN_SITE_URL` while the new site forwards those paths here would make a
+  redirect loop.
+- **Undo.** Detach the apex from the new site, re-attach it to this Worker and
+  set `PRIMARY_HOST` back to `patrickgodbey.com`.
 - **Search engines.** The new site should keep the URLs `/`, `/work/<slug>`
   and `/services` (or redirect them), since search engines have those indexed.
